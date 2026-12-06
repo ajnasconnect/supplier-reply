@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#00a86b">
+<title>Supplier Reply</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=Noto+Sans+Malayalam:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical work tool for a busy buyer; talks to him like a colleague in Manglish or Malayalam, writes English for the supplier.
+   IDEA: one running conversation per supplier, like a chat with an assistant: paste or say, get the message to send.
+   PICTURE: the conversation itself, the English message set as a quoted slip with Copy and Sent beside it.
+   COLOUR and TYPE: white, emerald #00a86b band, pale pink #ffd6e0 accents, black ink; night #04140d. Schibsted Grotesk + Noto Sans Malayalam.
+   LAYOUT: one phone column; supplier list -> one chat per supplier; one input box with mic pinned at the bottom. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef6f1);--mute:light-dark(#5b6560,#9fb3a8);--em:#00a86b;--emd:light-dark(#007a4e,#3ddc97);--pk:light-dark(#ffd6e0,#3a2229);--card:light-dark(#f3f5f4,#0c2419);--line:light-dark(#dfe5e2,#1c3a2c);--ub:light-dark(#e3f6ec,#123a29)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","Noto Sans Malayalam",system-ui,sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--em);color:#fff;display:flex;align-items:center;gap:6px;padding:8px max(3vw,10px);min-height:58px}
+header h1{font-size:19px;font-weight:800;margin:0;flex:1;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header small{display:block;font-size:13px;font-weight:400;opacity:.9}
+.hb{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;min-height:44px;min-width:44px;padding:0 11px;font:inherit;font-size:14.5px;cursor:pointer}
+main{max-width:760px;margin:0 auto;padding:14px max(4vw,12px) 40px}
+button{font:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--emd);outline-offset:2px}
+.btn{min-height:46px;border-radius:12px;border:0;padding:0 16px;font-weight:600;font-size:15.5px;background:var(--em);color:#fff}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+textarea,input,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px;resize:vertical}
+label{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
+.note{color:var(--mute);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.contact{display:flex;gap:12px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:14px 4px;color:var(--ink)}
+.av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--pk);color:light-dark(#7a1f3a,#ffd6e0);display:grid;place-items:center;font-weight:800;font-size:19px}
+.contact b{display:block;font-size:17px}.contact span{display:block;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{background:var(--card);border-radius:16px;padding:22px;text-align:center}
+#chat{max-width:760px;margin:0 auto;min-height:calc(100dvh - 58px);display:flex;flex-direction:column}
+#log{flex:1;padding:16px max(4vw,12px) 10px;display:flex;flex-direction:column;gap:16px}
+.u{align-self:flex-end;max-width:86%;background:var(--ub);padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.lbl{display:block;font-size:12.5px;color:var(--mute);margin-bottom:2px;font-weight:600}
+.sup{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:14.5px}
+.a{white-space:pre-wrap;overflow-wrap:anywhere}
+.a p{margin:0 0 10px}
+.q{border-left:4px solid var(--em);background:var(--card);border-radius:0 14px 14px 0;padding:12px 14px;margin:4px 0 8px;font-size:16.5px}
+.q.sent{border-left-color:var(--mute)}
+.qa{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.qa .btn{min-height:42px;font-size:15px}
+.qa .btn.done{background:var(--pk);color:var(--ink);border-color:transparent}
+.mean{color:var(--mute);font-size:15px}
+.short{font-size:15px;background:var(--card);border-radius:12px;padding:8px 8px 8px 12px;margin:0 0 10px;display:flex;gap:8px;align-items:flex-start}
+.short span{flex:1}
+.short button,.lnk{flex:none;background:none;border:1px solid var(--line);border-radius:10px;min-height:36px;padding:0 10px;color:var(--ink);font-size:13.5px}
+.lnk{border:0;color:var(--mute);font-size:12.5px;min-height:32px;padding:0 4px;text-decoration:underline}
+.meta{font-size:12px;color:var(--mute)}
+.day{align-self:center;font-size:12.5px;color:var(--mute);background:var(--card);border-radius:10px;padding:2px 10px}
+.busy{display:flex;align-items:center;gap:10px;color:var(--mute)}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--em);animation:p 1s infinite alternate}
+@keyframes p{to{opacity:.25;transform:scale(.7)}}
+.composer{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px max(4vw,12px) 10px}
+.tones{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.tones b{flex:none;align-self:center;font-size:13px;color:var(--mute);font-weight:600;margin-right:2px}
+.tone{flex:none;min-height:36px;border-radius:18px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 13px;font-size:14px}
+.tone[aria-pressed=true]{background:var(--em);border-color:var(--em);color:#fff;font-weight:600}
+.box{display:flex;align-items:flex-end;gap:2px;background:var(--card);border:1.5px solid var(--line);border-radius:26px;padding:5px}
+.box:focus-within{border-color:var(--emd)}
+.box textarea{border:0;background:transparent;resize:none;min-height:44px;max-height:160px;padding:10px 4px;border-radius:0;line-height:1.4}
+.box textarea:focus-visible{outline:none}
+.ib{flex:none;width:42px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;background:transparent;color:var(--ink);padding:0}
+.ib svg{width:22px;height:22px}
+.ib.send{width:44px;background:var(--em);color:#fff}.ib.send:disabled{opacity:.45}
+.ib.on{background:#d62d55;color:#fff;animation:p .8s infinite alternate}
+.live{color:var(--mute);font-style:italic;font-size:14px;margin:0 6px 6px}
+.prev{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:6px}.prev img{height:52px;border-radius:6px}
+@media(prefers-reduced-motion:reduce){.dot,.ib.on{animation:none}}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.ov.on{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px max(4vw,16px) 24px;max-height:92vh;overflow:auto}
+.sheet h2{margin:0 0 4px;font-size:22px}
+.sheet h3{margin:20px 0 4px;font-size:17px}
+.sum{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:12px;font-size:15.5px}
+.ml{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14.5px;margin:8px 0}
+.ml ol{margin:4px 0;padding-left:22px}
+.ml a{color:var(--emd);font-weight:600}
+.ok{color:var(--emd);font-weight:600}.bad{color:#d62d55;font-weight:600}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:30;max-width:90vw;display:none}
+.banner{background:var(--pk);border-radius:12px;padding:10px 12px;font-size:14.5px;margin:0 0 12px}
+.banner button{margin-top:8px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <button class="hb hide" id="back" aria-label="Back">‹</button>
+  <h1 id="title">Supplier Reply<small>English replies for WeChat</small></h1>
+  <button class="hb hide" id="sumbtn">Follow-up</button>
+  <button class="hb" id="hbtn">Profile</button>
+  <button class="hb" id="setbtn" aria-label="Settings">⚙</button>
+</header>
+<main id="home">
+  <div id="banner" class="banner hide"></div>
+  <div class="row" style="margin-bottom:6px">
+    <input id="q" placeholder="Search suppliers" aria-label="Search" style="flex:1">
+    <button class="btn" id="add">+ New</button>
+  </div>
+  <div id="list"></div>
+</main>
+<section id="chat" class="hide">
+  <div id="log"></div>
+  <div class="composer">
+    <div class="tones" id="tones" role="group" aria-label="Tone"></div>
+    <div class="prev hide" id="prev"></div>
+    <p class="live hide" id="live-in"></p>
+    <div class="box">
+      <button class="ib" id="attach" type="button" aria-label="Add screenshot"></button>
+      <input type="file" id="file" accept="image/*" class="hide">
+      <textarea id="in" rows="1" placeholder="Paste supplier message, or type / speak what to say" aria-label="Message"></textarea>
+      <button class="ib" id="pastebtn" type="button" aria-label="Paste"></button>
+      <button class="ib" id="micbtn" type="button" aria-label="Voice"></button>
+      <button class="ib send" id="send" type="button" aria-label="Send"></button>
+    </div>
+  </div>
+</section>
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="impfile" accept=".json,application/json" class="hide">
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S=v=>String(v??'').trim();
+let shot=null,busy=null;
+let me={name:'',company:'',business:''};
+let contacts={};
+let cfg={provider:'gemini',keys:{},model:{},voice:'ml-IN',lastBackup:0};
+const LS='supplier-reply-app-v1',LSC='supplier-reply-app-cfg';
+const HIST=16;            // messages sent to the AI with each request (older ones are skipped to save cost)
+const KEEP=400;           // messages kept on the phone per supplier
+const TONES={polite:['Polite','courteous and respectful; use please and thank you naturally.'],kind:['Kind','warm, friendly and appreciative; builds a good relationship with the supplier.'],casual:['Casual','relaxed and friendly, like a contact you know well; short, but still correct professional English (no slang).'],formal:['Formal','very proper business English; complete sentences, no contractions, respectful and precise.'],firm:['Firm','clear, direct and confident; states requirements and deadlines plainly; still respectful, never rude.']};
+const toneOf=c=>TONES[c&&c.tone]?c.tone:'polite';
+const ICON={mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',send:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',paste:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/></svg>'};
+const fD=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const fT=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+function toast(t,ms){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms||2800)}
+
+/* ---------- storage (on this phone only) ---------- */
+function cleanMsg(m){m=m||{};const r=['u','a','them','me'].includes(m.r)?m.r:'them';const o={r};
+  ['t','ml','say','en','short','notes','sup','tone'].forEach(k=>{if(m[k])o[k]=String(m[k])});
+  if(m.img)o.img=true;if(m.sent)o.sent=true;if(+m.at)o.at=+m.at;if(+m.sentAt)o.sentAt=+m.sentAt;return o}
+function cleanC(v){return{name:String(v.name||''),company:String(v.company||''),notes:String(v.notes||''),tone:TONES[v.tone]?v.tone:'polite',msgs:Array.isArray(v.msgs)?v.msgs.map(cleanMsg):[],updated:+v.updated||0}}
+function save(){try{localStorage.setItem(LS,JSON.stringify({me,contacts}))}catch(e){toast('Phone storage full: export a backup and delete old chats',5000)}}
+function saveCfg(){try{localStorage.setItem(LSC,JSON.stringify(cfg))}catch(e){}}
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){me={...me,...d.me};contacts={};Object.entries(d.contacts||{}).forEach(([k,v])=>contacts[k]=cleanC(v))}}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem(LSC)||'null');if(c)cfg={...cfg,...c,keys:{...(c.keys||{})},model:{...(c.model||{})}}}catch(e){}
+}
+function trim(c){if(c.msgs.length>KEEP)c.msgs=c.msgs.slice(-KEEP)}
+
+/* ---------- AI providers (your own API key, called straight from this phone) ---------- */
+const PROV={
+  gemini:{name:'Google Gemini',def:'gemini-flash-latest',keyUrl:'https://aistudio.google.com/apikey'},
+  claude:{name:'Anthropic Claude',def:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
+  openai:{name:'OpenAI (ChatGPT)',def:'gpt-5-mini',keyUrl:'https://platform.openai.com/api-keys'}
+};
+const key=()=>S(cfg.keys[cfg.provider]);
+const model=()=>S(cfg.model[cfg.provider])||PROV[cfg.provider].def;
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+class AIErr extends Error{constructor(msg,code){super(msg);this.code=code}}
+async function call(url,opt){
+  let r;try{r=await fetch(url,opt)}catch(e){throw new AIErr('No internet, or the AI service could not be reached.','net')}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const m=(j&&(j.error&&(j.error.message||j.error.type)||j.message))||('HTTP '+r.status);
+    const code=r.status===401||r.status===403||/api.?key|x-api-key|invalid.*key|permission/i.test(m)?'key':r.status===429?'rate':r.status===404||/model/i.test(m)&&r.status===400?'model':r.status===402||/credit|billing|balance|quota/i.test(m)?'money':'other';
+    throw new AIErr(m,code)}
+  return j;
+}
+async function ask(prompt,{img=null,json=false}={}){
+  const k=key();if(!k)throw new AIErr('No API key','nokey');
+  const p=cfg.provider,m=model();
+  const data=img?await b64(img):null,mime=img&&img.type||'image/jpeg';
+  if(p==='gemini'){
+    const parts=[];if(data)parts.push({inline_data:{mime_type:mime,data}});parts.push({text:prompt});
+    const body={contents:[{role:'user',parts}],generationConfig:json?{responseMimeType:'application/json'}:{}};
+    const j=await call(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify(body)});
+    const c=j&&j.candidates&&j.candidates[0];
+    const t=c&&c.content&&(c.content.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
+    if(!t)throw new AIErr((j&&j.promptFeedback&&j.promptFeedback.blockReason)||(c&&c.finishReason)||'Empty answer','other');
+    return t;
+  }
+  if(p==='claude'){
+    const content=[];if(data)content.push({type:'image',source:{type:'base64',media_type:mime,data}});content.push({type:'text',text:prompt});
+    const j=await call('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:m,max_tokens:2000,messages:[{role:'user',content}]})});
+    const t=(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('');
+    if(!t)throw new AIErr('Empty answer','other');return t;
+  }
+  const content=[{type:'text',text:prompt}];if(data)content.push({type:'image_url',image_url:{url:`data:${mime};base64,${data}`}});
+  const body={model:m,messages:[{role:'user',content}]};if(json)body.response_format={type:'json_object'};
+  const j=await call('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify(body)});
+  const t=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
+  if(!t)throw new AIErr('Empty answer','other');return t;
+}
+async function listModels(p,k){
+  if(p==='gemini'){const j=await call('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':k}});
+    return (j.models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent')&&/^models\/gemini/.test(x.name)&&!/(tts|image|embed|live|audio|robotics|computer|native)/i.test(x.name)).map(x=>x.name.replace('models/',''))}
+  if(p==='claude'){const j=await call('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});
+    return (j.data||[]).map(x=>x.id)}
+  const j=await call('https://api.openai.com/v1/models',{headers:{'Authorization':'Bearer '+k}});
+  return (j.data||[]).map(x=>x.id).filter(id=>/^(gpt-|o\d)/.test(id)&&!/(audio|realtime|tts|transcribe|image|search|instruct|codex|vision|preview|\d{4}-\d\d-\d\d)/.test(id)).sort().reverse();
+}
+function errText(e){
+  const c=e&&e.code;
+  if(c==='nokey')return 'Add your AI key first: tap ⚙ Settings. (Settings-il key add cheyyuka.)';
+  if(c==='key')return 'API key is wrong or not active. Check it in ⚙ Settings. (Key sheriyalla.)';
+  if(c==='rate')return 'Too many requests or free limit reached. Wait 1 minute and try again. (Kurachu kazhinju nokku.)';
+  if(c==='money')return 'No credit on this AI account. Add billing, or use a Gemini key. (Account-il credit illa.)';
+  if(c==='model')return 'This model is not available. Open ⚙ Settings, tap Test key and pick another model.';
+  if(c==='net')return 'No internet. Check your connection and try again.';
+  if(c==='format')return 'The AI answer was not clear. Try again.';
+  return 'Error: '+(e&&e.message||'try again');
+}
+
+/* ---------- screens ---------- */
+const route=()=>{const h=location.hash.slice(1);return h.startsWith('chat-')&&contacts[h.slice(5)]?h.slice(5):null};
+function render(){
+  const id=route();
+  $('#home').classList.toggle('hide',!!id);$('#chat').classList.toggle('hide',!id);
+  $('#back').classList.toggle('hide',!id);$('#sumbtn').classList.toggle('hide',!id);$('#setbtn').classList.toggle('hide',!!id);
+  if(id){const c=contacts[id];$('#title').innerHTML=esc(c.name)+'<small>'+esc(c.company||'Supplier')+'</small>';$('#hbtn').textContent='Info';renderChat(id)}
+  else{$('#title').innerHTML='Supplier Reply<small>English replies for WeChat</small>';$('#hbtn').textContent='Profile';renderList();banner()}
+}
+function banner(){
+  const b=$('#banner');let h='';
+  if(!key())h=`<b>Setup needed:</b> add your free AI key to start.<br><span lang="ml">ആദ്യം ⚙ Settings-ൽ നിങ്ങളുടെ AI key ചേർക്കുക.</span><br><button class="btn" data-settings>Open settings</button>`;
+  else if(Object.keys(contacts).length&&Date.now()-(cfg.lastBackup||0)>7*864e5)h=`Chats are saved only on this phone. Keep a backup copy. <span lang="ml">ആഴ്ചയിൽ ഒരിക്കൽ backup എടുക്കുക.</span><br><button class="btn sec" data-export>Save backup</button>`;
+  b.innerHTML=h;b.classList.toggle('hide',!h);
+}
+function preview(l){if(!l)return '';if(l.r==='a')return (l.sent?'Me: ':'')+(l.en||l.say||'');if(l.r==='me')return 'Me: '+l.t;return l.t||(l.img?'Screenshot':'')}
+function renderList(){
+  const q=$('#q').value.trim().toLowerCase();
+  if(!Object.keys(contacts).length){$('#list').innerHTML=`<div class="empty"><p style="font-size:18px;font-weight:600;margin:0 0 6px">Add your first supplier</p><p class="note" style="margin:0 0 14px">One chat per supplier. Paste their message or say what you want, and get the English message to send.</p><button class="btn" data-add>+ Add supplier</button></div>`;return}
+  const arr=Object.entries(contacts).filter(([,c])=>!q||(c.name+' '+c.company+' '+c.notes).toLowerCase().includes(q)).sort((a,b)=>(b[1].updated||0)-(a[1].updated||0));
+  $('#list').innerHTML=arr.map(([id,c])=>`<button class="contact" data-open="${esc(id)}"><span class="av">${esc((c.name||'?').trim().charAt(0).toUpperCase())}</span><span style="flex:1;color:inherit"><b>${esc(c.name)}</b><span>${esc(preview(c.msgs[c.msgs.length-1])||c.company||'No messages yet')}</span></span></button>`).join('')||'<p class="note">No match</p>';
+}
+function item(m,i,c){
+  const tm=m.at?fT(m.at):'';const del=`<button class="lnk" data-del="${i}">Delete</button>`;
+  if(m.r==='u')return `<div class="u">${m.img?'<span class="lbl">Screenshot sent</span>':''}${esc(m.t)}${m.sup?`<span class="sup"><b>In the screenshot:</b> ${esc(m.sup)}</span>`:''}<span class="meta" style="display:block;text-align:end">${tm} ${del}</span></div>`;
+  if(m.r==='them')return `<div class="u"><span class="lbl">${esc(c.name)} said</span>${esc(m.t)}${m.ml?`<span class="sup">${esc(m.ml)}</span>`:''}<span class="meta" style="display:block;text-align:end">${tm} ${del}</span></div>`;
+  if(m.r==='me')return `<div class="a"><div class="q sent">${esc(m.t)}</div><div class="meta">Sent ${tm} · ${del}</div></div>`;
+  return `<div class="a">${m.say?`<p>${esc(m.say)}</p>`:''}${m.en?`<div class="q${m.sent?' sent':''}">${esc(m.en)}</div><div class="qa"><button class="btn" data-cp="${i}">Copy</button><button class="btn sec${m.sent?' done':''}" data-sent="${i}">${m.sent?'Sent ✓':'Mark as sent'}</button><span class="meta">${TONES[m.tone]?TONES[m.tone][0]:''}</span></div>${m.ml?`<p class="mean">${esc(m.ml)}</p>`:''}${m.short?`<div class="short"><span><b>Shorter:</b> ${esc(m.short)}</span><button data-cps="${i}">Copy</button></div>`:''}`:''}${m.notes?`<p>${esc(m.notes)}</p>`:''}<div class="meta">${tm}${m.sent&&m.sentAt?' · sent '+fT(m.sentAt):''} · ${del}</div></div>`;
+}
+function renderChat(id){
+  const c=contacts[id];let lastD='';
+  $('#tones').innerHTML='<b>Tone</b>'+Object.entries(TONES).map(([k,v])=>`<button type="button" class="tone" data-tone="${k}" aria-pressed="${k===toneOf(c)}">${v[0]}</button>`).join('');
+  let h=c.msgs.map((m,i)=>{const d=m.at?fD(m.at):'';const sep=d&&d!==lastD?`<div class="day">${esc(d)}</div>`:'';if(d)lastD=d;return sep+item(m,i,c)}).join('');
+  if(!c.msgs.length)h=`<p class="note" style="text-align:center;margin-top:24px">Paste ${esc(c.name)}'s message below, or type / speak what you want to tell them (Manglish or Malayalam is fine).</p>`;
+  if(busy===id)h+='<div class="busy"><span class="dot"></span>Thinking…</div>';
+  $('#log').innerHTML=h;$('#send').disabled=busy===id;
+}
+
+/* ---------- prompts ---------- */
+const cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+'…':s};
+function line(m){const d=m.at?'['+fD(m.at)+' '+fT(m.at)+'] ':'';
+  if(m.r==='u')return d+'USER: '+cut(m.t,1200)+(m.img?' [attached a screenshot]':'')+(m.sup?'\n(supplier text in that screenshot: '+cut(m.sup,800)+')':'');
+  if(m.r==='them')return d+'SUPPLIER MESSAGE: '+cut(m.t,1200);
+  if(m.r==='me')return d+'MESSAGE SENT TO SUPPLIER: '+cut(m.t,1000);
+  return d+'ASSISTANT: '+cut(m.say,400)+(m.en?'\nDRAFT FOR SUPPLIER '+(m.sent?'(USER SENT THIS)':'(not marked as sent)')+': '+cut(m.en,1000):'')}
+function hist(c,n){const all=c.msgs,part=all.slice(-n);return (all.length>n?`(${all.length-n} older messages not shown; see supplier notes)\n\n`:'')+(part.map(line).join('\n\n')||'(nothing yet)')}
+function buildPrompt(c,h,text,hasImg){
+  return `You are a helpful assistant for ${me.name||'a purchase manager'}${me.company?' of '+me.company:''}, a purchase manager in Oman who chats on WeChat with Chinese suppliers. The user's English is weak. They write to you in Manglish (Malayalam in English letters), Malayalam script or simple English, and they paste the supplier's messages here. This chat is only about one supplier.
+What we buy: ${me.business||'not given'}.
+Supplier: ${c.name}${c.company?' ('+c.company+')':''}. Notes about this supplier: ${c.notes||'none'}.
+
+Recent chat with this supplier, oldest first:
+${h}
+
+NEW INPUT FROM THE USER:
+${text||'(no text)'}
+${hasImg?"A screenshot of the WeChat chat is attached. The supplier's messages are the bubbles on the LEFT; the user's own are the green bubbles on the RIGHT. Focus on the newest supplier messages.\n":''}
+TONE for the English message: ${TONES[toneOf(c)][0]}: ${TONES[toneOf(c)][1]}
+
+Work out what the user gave: a pasted supplier message, an instruction about what to tell the supplier, a request to change the last draft, a question, or a mix. Pasted supplier text is usually English or Chinese written to the buyer.
+- Supplier message: explain it simply and draft the best reply for the buyer (follow any instruction the user added).
+- Instruction: write that message to the supplier.
+- Change request (shorter, softer, add a point...): rewrite the last draft.
+- Question, or a status like "sent": answer briefly; "message" can be "".
+
+The English message:
+- Always proper, standard, grammatically correct business English in the TONE above, easy for a Chinese supplier to understand. Short clear sentences. No idioms or slang. WeChat style: it may start with "Hi <name>," but no email signature.
+- Protect the buyer. Never agree to a price, quantity, payment term or delivery date the user did not ask for. When useful, ask for what is missing (price, MOQ, lead time, payment terms, shipping to Oman, samples, specs, photos before shipment).
+- Follow the user's meaning exactly; improve the wording. Keep numbers, model numbers, prices and units exactly. The input may come from voice typing with small mistakes: understand the meaning.
+
+Your own words to the user ("say", "meaning", "notes") must be in the style the user writes in: Manglish (Malayalam in English letters) if they write in English letters, Malayalam script if they write in Malayalam script; if unclear, use Manglish. Keep trade words (price, MOQ, sample, FOB, payment, carton) in English. Be short and practical, like a helpful colleague.
+
+Answer with ONLY a JSON object, no other text:
+{"say": "1 to 3 sentences to the user: what the supplier said, or what you wrote and why",
+"message": "the English message to send, or \\"\\"",
+"meaning": "what the English message says, in the user's style, or \\"\\"",
+"short": "a shorter version of the message, or \\"\\"",
+"notes": "optional next steps, things to check or open items, as short lines starting with \\"- \\", or \\"\\"",
+"supplier_text": "if a screenshot is attached: the newest supplier message(s) in it, in English (translate Chinese); otherwise \\"\\""}`;
+}
+function parse(t){t=String(t||'').replace(/```(?:json)?/g,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new AIErr('format','format');try{return JSON.parse(t.slice(a,b+1))}catch(e){throw new AIErr('format','format')}}
+async function shrink(f){
+  try{const bm=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(b=>r(b||f),'image/jpeg',.85))}catch(e){return f}
+}
+function grow(){const t=$('#in');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,160)+'px'}
+function setShot(b){shot=b;if(!b){$('#file').value='';$('#prev').classList.add('hide');$('#prev').innerHTML='';return}
+  $('#prev').innerHTML=`<img src="${URL.createObjectURL(b)}" alt="Screenshot"><span class="note">Screenshot added</span><button class="lnk" id="noshot" type="button">Remove</button>`;$('#prev').classList.remove('hide')}
+function scrollEnd(){requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}
+async function send(id){
+  const ta=$('#in'),text=ta.value.trim();
+  if(!text&&!shot){ta.focus();return}
+  if(!key()){settings();toast('Add your AI key first');return}
+  if(busy)return;
+  stopMic();
+  const c=contacts[id],img=shot,h=hist(c,HIST),txt=ta.value.trim();
+  const um={r:'u',t:txt,at:Date.now()};if(img)um.img=true;
+  c.msgs.push(um);trim(c);c.updated=Date.now();
+  ta.value='';grow();setShot(null);busy=id;save();renderChat(id);scrollEnd();
+  try{
+    const j=parse(await ask(buildPrompt(c,h,txt,!!img),{img,json:true}));
+    if(img&&S(j.supplier_text))um.sup=S(j.supplier_text);
+    c.msgs.push({r:'a',say:S(j.say),en:S(j.message),ml:S(j.meaning),short:S(j.short),notes:S(j.notes),tone:toneOf(c),at:Date.now()});trim(c);c.updated=Date.now();save();
+  }catch(e){
+    const k=c.msgs.indexOf(um);if(k>=0)c.msgs.splice(k,1);save();
+    if(route()===id&&!$('#in').value){$('#in').value=txt;grow();if(img&&!shot)setShot(img)}
+    toast(errText(e),6000);
+  }finally{busy=null;if(route()===id){renderChat(id);scrollEnd()}}
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){
+    try{const x=Object.assign(document.createElement('textarea'),{value:t});document.body.append(x);x.select();const ok=document.execCommand('copy');x.remove();return ok}catch(e2){return false}}
+}
+
+/* ---------- voice (phone's own speech recognition) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+function stopMic(){if(rec){try{rec.stop()}catch(e){}}}
+function micClick(){
+  const f=$('#in');
+  if(!SR){toast('Use the mic on your phone keyboard and speak in Malayalam',4000);f.focus();return}
+  if(rec){stopMic();return}
+  rec=new SR();rec.lang=cfg.voice||'ml-IN';rec.interimResults=true;rec.continuous=true;
+  const start=f.value.trim();let fin='';
+  rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+' ';else it+=r[0].transcript}
+    f.value=(start?start+' ':'')+fin.trim();grow();const p=$('#live-in');p.textContent=it;p.classList.toggle('hide',!it)};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('Allow the microphone for this app, or use the keyboard mic',4000);else if(e.error!=='no-speech'&&e.error!=='aborted')toast('Voice did not work, try again')};
+  rec.onend=()=>{rec=null;$('#micbtn').classList.remove('on');$('#live-in').classList.add('hide')};
+  try{rec.start();$('#micbtn').classList.add('on')}catch(e){rec=null;toast('Voice did not work, try again')}
+}
+
+/* ---------- follow-up summary ---------- */
+async function summary(id){
+  if(!key()){settings();return}
+  const c=contacts[id];if(!c.msgs.length){toast('No messages yet');return}
+  sheet('<h2>Follow-up</h2><div class="busy" style="padding:14px 0"><span class="dot"></span>Working…</div>');
+  try{const t=await ask(`You help a purchase manager in Oman whose English is weak. Here is their chat about the Chinese supplier ${c.name}${c.company?' ('+c.company+')':''}: pasted supplier messages, their instructions, and the English messages drafted (marked when sent). Notes: ${c.notes||'none'}. Today is ${fD(Date.now())}.\n\n${hist(c,60)}\n\nWrite a short follow-up summary. Use these four English headings, each followed by short lines starting with "- ": Agreed so far / Waiting from supplier / To do (me) / Next step. Write the lines in the style the user writes in this chat (Manglish, or Malayalam script if they write in it); keep trade words and numbers exact. Say when something is not known. Plain text only, no markdown symbols like ** or #.`);
+    if($('#ov').classList.contains('on'))sheet(`<h2>Follow-up</h2><div class="sum">${esc(t)}</div><div class="row" style="margin-top:14px"><button class="btn" type="button" data-savenote="${esc(id)}">Save to supplier notes</button><button class="btn sec" type="button" data-close style="flex:1">OK</button></div>`),summary.last=t;
+  }catch(e){closeSheet();toast(errText(e),6000)}
+}
+
+/* ---------- sheets ---------- */
+function sheet(html){$('#sheet').innerHTML=html;$('#ov').classList.add('on')}
+function closeSheet(){$('#ov').classList.remove('on')}
+function contactForm(id){
+  const c=id?contacts[id]:{name:'',company:'',notes:''};
+  sheet(`<h2>${id?'Supplier info':'New supplier'}</h2>
+  <form id="cf"><label for="cn">Name (as on WeChat)</label><input id="cn" required value="${esc(c.name)}" placeholder="Allie">
+  <label for="cc">Company</label><input id="cc" value="${esc(c.company||'')}" placeholder="Ningbo Bright Lighting Co.">
+  <label for="cno">Notes (product, price, payment… the AI uses these)</label><textarea id="cno" rows="4" placeholder="Car DVD Android units, Pro Tech brand boxes. 30% advance.">${esc(c.notes||'')}</textarea>
+  <div class="row" style="margin-top:16px"><button class="btn" type="submit" style="flex:1">Save</button><button class="btn sec" type="button" data-close>Cancel</button></div>
+  ${id?`<div class="row" style="margin-top:18px;justify-content:space-between"><button class="btn sec" type="button" data-clear="${esc(id)}">Clear chat</button><button class="btn sec" type="button" data-rm="${esc(id)}">Delete supplier</button></div>`:''}</form>`);
+  if(!id)setTimeout(()=>$('#cn').focus(),50);
+  $('#cf').onsubmit=e=>{e.preventDefault();const n=$('#cn').value.trim();if(!n)return;
+    const nid=id||('c'+Date.now().toString(36));const o=contacts[nid]||{msgs:[],tone:'polite'};
+    contacts[nid]={...o,name:n,company:$('#cc').value.trim(),notes:$('#cno').value.trim(),updated:Date.now()};
+    save();closeSheet();if(id)render();else location.hash='chat-'+nid};
+}
+function profileForm(){
+  sheet(`<h2>My profile</h2><p class="note" style="margin:0">The AI uses this to write better messages.</p>
+  <form id="pf"><label for="pn">My name</label><input id="pn" value="${esc(me.name)}" placeholder="Your name">
+  <label for="pc">Company</label><input id="pc" value="${esc(me.company)}" placeholder="Company name, Oman">
+  <label for="pb">What we buy</label><textarea id="pb" rows="3" placeholder="Car electronics, building materials…">${esc(me.business)}</textarea>
+  <div class="row" style="margin-top:16px"><button class="btn" type="submit" style="flex:1">Save</button><button class="btn sec" type="button" data-close>Cancel</button></div></form>`);
+  $('#pf').onsubmit=e=>{e.preventDefault();me={name:$('#pn').value.trim(),company:$('#pc').value.trim(),business:$('#pb').value.trim()};save();closeSheet();toast('Saved')};
+}
+function settings(){
+  const p=cfg.provider;
+  sheet(`<h2>Settings</h2>
+  <h3>AI service</h3>
+  <label for="sp">Which AI</label><select id="sp">${Object.entries(PROV).map(([k,v])=>`<option value="${k}"${k===p?' selected':''}>${esc(v.name)}${k==='gemini'?' (free limit)':''}</option>`).join('')}</select>
+  <div class="ml" lang="ml" id="howto"></div>
+  <label for="sk">API key</label>
+  <div class="row"><input id="sk" type="password" autocomplete="off" spellcheck="false" placeholder="Paste key here" style="flex:1" value="${esc(cfg.keys[p]||'')}"><button class="btn sec" type="button" id="skpaste">Paste</button></div>
+  <p class="note" style="margin:6px 0 0">The key is saved only on this phone. Do not share it with anyone. <span lang="ml">ഈ key ആർക്കും അയക്കരുത്.</span></p>
+  <label for="sm">Model</label><select id="sm"><option value="">Auto (${esc(PROV[p].def)})</option>${cfg.model[p]?`<option selected>${esc(cfg.model[p])}</option>`:''}</select>
+  <div class="row" style="margin-top:12px"><button class="btn" type="button" id="stest" style="flex:1">Save and test key</button></div>
+  <p id="sres" class="note" aria-live="polite"></p>
+  <h3>Voice</h3>
+  <label for="sv">Mic language</label><select id="sv"><option value="ml-IN"${cfg.voice==='ml-IN'?' selected':''}>Malayalam</option><option value="en-IN"${cfg.voice==='en-IN'?' selected':''}>English (India)</option></select>
+  <h3>Backup</h3>
+  <p class="note" style="margin:0 0 8px">All chats are only on this phone. Save a backup file sometimes (to Google Drive or WhatsApp to yourself). ${cfg.lastBackup?'Last backup: '+fD(cfg.lastBackup):'No backup yet.'}</p>
+  <div class="row"><button class="btn sec" type="button" data-export style="flex:1">Save backup</button><button class="btn sec" type="button" id="simport" style="flex:1">Restore backup</button></div>
+  <div class="row" style="margin-top:18px"><button class="btn sec" type="button" data-close style="flex:1">Close</button></div>`);
+  const how=()=>{const v=$('#sp').value,u=PROV[v].keyUrl;
+    $('#howto').innerHTML=v==='gemini'?`<b>ഫ്രീ Gemini key എടുക്കാൻ:</b><ol><li><a href="${u}" target="_blank" rel="noopener">aistudio.google.com/apikey</a> തുറക്കുക, Gmail കൊണ്ട് sign in ചെയ്യുക.</li><li><b>Create API key</b> അമർത്തുക.</li><li>Key copy ചെയ്യുക, താഴെ Paste അമർത്തുക.</li><li><b>Save and test key</b> അമർത്തുക.</li></ol>`
+    :`<b>${esc(PROV[v].name)} key:</b> <a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a> തുറന്ന് key ഉണ്ടാക്കുക. ഇതിന് account-ൽ കുറച്ച് credit (പണം) വേണം.`};
+  how();
+  $('#sp').onchange=()=>{const v=$('#sp').value;$('#sk').value=cfg.keys[v]||'';$('#sm').innerHTML=`<option value="">Auto (${esc(PROV[v].def)})</option>${cfg.model[v]?`<option selected>${esc(cfg.model[v])}</option>`:''}`;$('#sres').textContent='';how()};
+  $('#skpaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t)$('#sk').value=t.trim()}catch(e){toast('Long-press the box and tap Paste')}};
+  $('#sv').onchange=()=>{cfg.voice=$('#sv').value;saveCfg()};
+  $('#simport').onclick=()=>$('#impfile').click();
+  $('#sm').onchange=()=>{const v=$('#sp').value;cfg.model[v]=$('#sm').value;saveCfg()};
+  $('#stest').onclick=async()=>{
+    const v=$('#sp').value,k=$('#sk').value.trim(),r=$('#sres');
+    cfg.provider=v;cfg.keys[v]=k;cfg.model[v]=$('#sm').value;saveCfg();banner();
+    if(!k){r.innerHTML='<span class="bad">Paste the key first.</span>';return}
+    r.textContent='Testing…';
+    try{const ms=await listModels(v,k);
+      let cur=cfg.model[v];
+      if(!cur&&ms.length&&!ms.includes(PROV[v].def)&&v!=='gemini'){cur=ms.find(m=>/mini|haiku/.test(m))||ms[0];cfg.model[v]=cur;saveCfg()}
+      $('#sm').innerHTML=`<option value="">Auto (${esc(PROV[v].def)})</option>`+ms.map(m=>`<option${m===cur?' selected':''}>${esc(m)}</option>`).join('');
+      const t=await ask('Reply with only the word OK.');
+      r.innerHTML=`<span class="ok">Working ✓</span> <span lang="ml">Key ശരിയാണ്. ഇനി supplier chat തുടങ്ങാം.</span> <span class="note">(${esc(cut(t,20))})</span>`;
+    }catch(e){r.innerHTML=`<span class="bad">${esc(errText(e))}</span><br><span class="note">${esc(cut(e.message,200))}</span>`}
+  };
+}
+function confirmSheet(text,yes,fn){
+  sheet(`<h2 style="font-size:19px">${esc(text)}</h2><div class="row" style="margin-top:16px"><button class="btn" id="yes" style="flex:1">${esc(yes)}</button><button class="btn sec" data-close>Cancel</button></div>`);
+  $('#yes').onclick=()=>{fn();closeSheet()};
+}
+
+/* ---------- backup ---------- */
+async function exportData(){
+  const data=JSON.stringify({app:'supplier-reply',version:1,saved:Date.now(),me,contacts},null,1);
+  const name='supplier-reply-backup-'+new Date().toLocaleDateString('en-CA')+'.json';
+  const file=new File([data],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(file),download:name});document.body.append(a);a.click();a.remove();done();
+  function done(){cfg.lastBackup=Date.now();saveCfg();banner();toast('Backup saved: '+name,4000)}
+}
+async function importData(f){
+  try{const d=JSON.parse(await f.text());if(!d||d.app!=='supplier-reply'||!d.contacts)throw 0;
+    const n=Object.keys(d.contacts).length;
+    confirmSheet(`Restore ${n} suppliers from this backup? Suppliers with the same name are replaced by the backup.`,'Restore',()=>{
+      Object.entries(d.contacts).forEach(([k,v])=>contacts[k]=cleanC(v));if(d.me)me={...me,...d.me};save();location.hash='';render();toast('Restored')});
+  }catch(e){toast('This is not a Supplier Reply backup file')}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id==='micbtn'){micClick();return}
+  const id=route();
+  if(t.dataset.open){location.hash='chat-'+t.dataset.open;return}
+  if(t.dataset.add!==undefined||t.id==='add'){contactForm(null);return}
+  if(t.dataset.close!==undefined){closeSheet();return}
+  if(t.dataset.settings!==undefined||t.id==='setbtn'){settings();return}
+  if(t.dataset.export!==undefined){exportData();return}
+  if(t.id==='back'){location.hash='';return}
+  if(t.id==='hbtn'){id?contactForm(id):profileForm();return}
+  if(t.dataset.rm){const r=t.dataset.rm;confirmSheet('Delete '+contacts[r].name+' and this chat?','Delete',()=>{delete contacts[r];save();location.hash=''});return}
+  if(t.dataset.clear){const r=t.dataset.clear;confirmSheet('Clear all messages in this chat?','Clear',()=>{contacts[r].msgs=[];save();render()});return}
+  if(t.dataset.savenote){const c=contacts[t.dataset.savenote];if(c&&summary.last){c.notes=(c.notes?c.notes+'\n\n':'')+'Summary '+fD(Date.now())+':\n'+summary.last;c.notes=c.notes.slice(-4000);save();closeSheet();toast('Saved to supplier notes')}return}
+  if(t.id==='noshot'){setShot(null);return}
+  if(!id)return;
+  const c=contacts[id];
+  if(t.id==='sumbtn'){summary(id);return}
+  if(t.id==='send'){send(id);return}
+  if(t.id==='attach'){$('#file').click();return}
+  if(t.id==='pastebtn'){try{const x=await navigator.clipboard.readText();if(x){const f=$('#in');f.value=f.value.trim()?f.value+'\n'+x:x;grow();f.focus()}else toast('Nothing copied yet')}catch(err){toast('Long-press the box and tap Paste');$('#in').focus()}return}
+  if(t.dataset.tone){c.tone=t.dataset.tone;save();document.querySelectorAll('#tones .tone').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
+  if(t.dataset.cp||t.dataset.cps){const m=c.msgs[+(t.dataset.cp||t.dataset.cps)];const ok=await copyText(t.dataset.cp?(m.en||m.t):m.short);toast(ok?'Copied. Now paste it in WeChat':'Copy failed: long-press the text to copy');return}
+  if(t.dataset.sent){const m=c.msgs[+t.dataset.sent];m.sent=!m.sent;if(m.sent)m.sentAt=Date.now();else delete m.sentAt;c.updated=Date.now();save();renderChat(id);return}
+  if(t.dataset.del){const i=+t.dataset.del;confirmSheet('Delete this message?','Delete',()=>{c.msgs.splice(i,1);save();renderChat(id)});return}
+});
+document.addEventListener('input',e=>{if(e.target.id==='q')renderList();if(e.target.id==='in')grow()});
+$('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();const id=route();if(id)send(id)}});
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;setShot(await shrink(f))});
+$('#impfile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importData(f)});
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()});
+addEventListener('hashchange',()=>{render();if(route())scrollEnd()});
+addEventListener('storage',e=>{if(e.key===LS&&!busy){load();render()}});
+$('#attach').innerHTML=ICON.img;$('#pastebtn').innerHTML=ICON.paste;$('#micbtn').innerHTML=ICON.mic;$('#send').innerHTML=ICON.send;
+load();render();if(route())scrollEnd();
+if(!key()&&!route())setTimeout(settings,300);
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
