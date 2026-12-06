@@ -34,6 +34,7 @@ label{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .contact{display:flex;gap:12px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:14px 4px;color:var(--ink)}
 .av{flex:none;width:46px;height:46px;border-radius:50%;background:var(--pk);color:light-dark(#7a1f3a,#ffd6e0);display:grid;place-items:center;font-weight:800;font-size:19px}
+.contact .av{display:grid;color:light-dark(#7a1f3a,#ffd6e0);font-size:19px;overflow:visible}.contact .av.me{background:var(--em);color:#fff}.av svg{width:24px;height:24px}
 .contact b{display:block;font-size:17px}.contact span{display:block;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{background:var(--card);border-radius:16px;padding:22px;text-align:center}
 #chat{max-width:760px;margin:0 auto;min-height:calc(100dvh - 58px);display:flex;flex-direction:column}
@@ -131,9 +132,12 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const S=v=>String(v??'').trim();
 let shot=null,busy=null;
-let me={name:'',company:'',business:''};
+let me={name:'',company:'',business:'',memory:''};
+let asst={name:'My Assistant',company:'',notes:'',tone:'polite',msgs:[],updated:0};
+const ME='_me';
+const C=id=>id===ME?asst:contacts[id];
 let contacts={};
-let cfg={speed:'fast',provider:'gemini',keys:{},model:{},voice:'ml-IN',lastBackup:0};
+let cfg={speed:'fast',provider:'gemini',keys:{},model:{},voice:'ml-IN',voiceMode:'ai',lastBackup:0};
 const LS='supplier-reply-app-v1',LSC='supplier-reply-app-cfg';
 const HIST=12;            // messages sent to the AI with each request (older ones are skipped to save cost)
 const KEEP=400;           // messages kept on the phone per supplier
@@ -149,10 +153,10 @@ function cleanMsg(m){m=m||{};const r=['u','a','them','me'].includes(m.r)?m.r:'th
   ['t','ml','say','en','short','notes','sup','tone'].forEach(k=>{if(m[k])o[k]=String(m[k])});
   if(m.img)o.img=true;if(m.sent)o.sent=true;if(+m.at)o.at=+m.at;if(+m.sentAt)o.sentAt=+m.sentAt;return o}
 function cleanC(v){return{name:String(v.name||''),company:String(v.company||''),notes:String(v.notes||''),tone:TONES[v.tone]?v.tone:'polite',msgs:Array.isArray(v.msgs)?v.msgs.map(cleanMsg):[],updated:+v.updated||0}}
-function save(){try{localStorage.setItem(LS,JSON.stringify({me,contacts}))}catch(e){toast('Phone storage full: export a backup and delete old chats',5000)}}
+function save(){try{localStorage.setItem(LS,JSON.stringify({me,contacts,asst}))}catch(e){toast('Phone storage full: export a backup and delete old chats',5000)}}
 function saveCfg(){try{localStorage.setItem(LSC,JSON.stringify(cfg))}catch(e){}}
 function load(){
-  try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){me={...me,...d.me};contacts={};Object.entries(d.contacts||{}).forEach(([k,v])=>contacts[k]=cleanC(v))}}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){me={...me,...d.me};if(d.asst)asst={...cleanC(d.asst),name:'My Assistant'};contacts={};Object.entries(d.contacts||{}).forEach(([k,v])=>contacts[k]=cleanC(v))}}catch(e){}
   try{const c=JSON.parse(localStorage.getItem(LSC)||'null');if(c)cfg={...cfg,...c,keys:{...(c.keys||{})},model:{...(c.model||{})}}}catch(e){}
 }
 function trim(c){if(c.msgs.length>KEEP)c.msgs=c.msgs.slice(-KEEP)}
@@ -186,7 +190,7 @@ const gemLevel={},oaEffort={};
 async function ask(prompt,{img=null,json=false}={}){
   const k=key();if(!k)throw new AIErr('No API key','nokey');
   const p=cfg.provider,m=model();
-  const data=img?await b64(img):null,mime=img&&img.type||'image/jpeg';
+  const data=img?await b64(img):null,mime=img&&img.type?img.type.split(';')[0]:'image/jpeg';
   if(p==='gemini'){
     const parts=[];if(data)parts.push({inline_data:{mime_type:mime,data}});parts.push({text:prompt});
     // thinking makes answers slow: ask for the least thinking the model allows, step up if it refuses
@@ -245,12 +249,13 @@ function errText(e){
 }
 
 /* ---------- screens ---------- */
-const route=()=>{const h=location.hash.slice(1);return h.startsWith('chat-')&&contacts[h.slice(5)]?h.slice(5):null};
+const route=()=>{const h=location.hash.slice(1);if(h==='assistant')return ME;return h.startsWith('chat-')&&contacts[h.slice(5)]?h.slice(5):null};
 function render(){
   const id=route();
   $('#home').classList.toggle('hide',!!id);$('#chat').classList.toggle('hide',!id);
-  $('#back').classList.toggle('hide',!id);$('#sumbtn').classList.toggle('hide',!id);$('#setbtn').classList.toggle('hide',!!id);
-  if(id){const c=contacts[id];$('#title').innerHTML=esc(c.name)+'<small>'+esc(c.company||'Supplier')+'</small>';$('#hbtn').textContent='Info';renderChat(id)}
+  $('#back').classList.toggle('hide',!id);$('#sumbtn').classList.toggle('hide',!id||id===ME);$('#tones').classList.toggle('hide',id===ME);$('#setbtn').classList.toggle('hide',!!id);
+  if(id===ME){$('#title').innerHTML='My Assistant<small>Talk about you, your work and suppliers</small>';$('#hbtn').textContent='Memory';renderChat(id)}
+  else if(id){const c=contacts[id];$('#title').innerHTML=esc(c.name)+'<small>'+esc(c.company||'Supplier')+'</small>';$('#hbtn').textContent='Info';renderChat(id)}
   else{$('#title').innerHTML='Supplier Reply<small>English replies for WeChat</small>';$('#hbtn').textContent='Profile';renderList();banner()}
 }
 function banner(){
@@ -262,9 +267,10 @@ function banner(){
 function preview(l){if(!l)return '';if(l.r==='a')return (l.sent?'Me: ':'')+(l.en||l.say||'');if(l.r==='me')return 'Me: '+l.t;return l.t||(l.img?'Screenshot':'')}
 function renderList(){
   const q=$('#q').value.trim().toLowerCase();
-  if(!Object.keys(contacts).length){$('#list').innerHTML=`<div class="empty"><p style="font-size:18px;font-weight:600;margin:0 0 6px">Add your first supplier</p><p class="note" style="margin:0 0 14px">One chat per supplier. Paste their message or say what you want, and get the English message to send.</p><button class="btn" data-add>+ Add supplier</button></div>`;return}
+  const pin=`<button class="contact" data-open="${ME}"><span class="av me"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/><circle cx="19" cy="19" r="2"/></svg></span><span style="flex:1;color:inherit"><b>My Assistant</b><span>${esc(preview(asst.msgs[asst.msgs.length-1])||'Tell me about you and how you work')}</span></span></button>`;
+  if(!Object.keys(contacts).length){$('#list').innerHTML=pin+`<div class="empty"><p style="font-size:18px;font-weight:600;margin:0 0 6px">Add your first supplier</p><p class="note" style="margin:0 0 14px">One chat per supplier. Paste their message or say what you want, and get the English message to send.</p><button class="btn" data-add>+ Add supplier</button></div>`;return}
   const arr=Object.entries(contacts).filter(([,c])=>!q||(c.name+' '+c.company+' '+c.notes).toLowerCase().includes(q)).sort((a,b)=>(b[1].updated||0)-(a[1].updated||0));
-  $('#list').innerHTML=arr.map(([id,c])=>`<button class="contact" data-open="${esc(id)}"><span class="av">${esc((c.name||'?').trim().charAt(0).toUpperCase())}</span><span style="flex:1;color:inherit"><b>${esc(c.name)}</b><span>${esc(preview(c.msgs[c.msgs.length-1])||c.company||'No messages yet')}</span></span></button>`).join('')||'<p class="note">No match</p>';
+  $('#list').innerHTML=(q?'':pin)+arr.map(([id,c])=>`<button class="contact" data-open="${esc(id)}"><span class="av">${esc((c.name||'?').trim().charAt(0).toUpperCase())}</span><span style="flex:1;color:inherit"><b>${esc(c.name)}</b><span>${esc(preview(c.msgs[c.msgs.length-1])||c.company||'No messages yet')}</span></span></button>`).join('')||'<p class="note">No match</p>';
 }
 function item(m,i,c){
   const tm=m.at?fT(m.at):'';const del=`<button class="lnk" data-del="${i}">Delete</button>`;
@@ -274,10 +280,12 @@ function item(m,i,c){
   return `<div class="a">${m.say?`<p>${esc(m.say)}</p>`:''}${m.en?`<div class="q${m.sent?' sent':''}">${esc(m.en)}</div><div class="qa"><button class="btn" data-cp="${i}">Copy</button><button class="btn sec${m.sent?' done':''}" data-sent="${i}">${m.sent?'Sent ✓':'Mark as sent'}</button><span class="meta">${TONES[m.tone]?TONES[m.tone][0]:''}</span></div>${m.ml?`<p class="mean">${esc(m.ml)}</p>`:''}${m.short?`<div class="short"><span><b>Shorter:</b> ${esc(m.short)}</span><button data-cps="${i}">Copy</button></div>`:''}`:''}${m.notes?`<p>${esc(m.notes)}</p>`:''}<div class="meta">${tm}${m.sent&&m.sentAt?' · sent '+fT(m.sentAt):''} · ${del}</div></div>`;
 }
 function renderChat(id){
-  const c=contacts[id];let lastD='';
+  const c=C(id);let lastD='';
+  $('#in').placeholder=id===ME?'Talk to me: type or tap the mic':'Paste supplier message, or type / speak what to say';
   $('#tones').innerHTML='<b>Tone</b>'+Object.entries(TONES).map(([k,v])=>`<button type="button" class="tone" data-tone="${k}" aria-pressed="${k===toneOf(c)}">${v[0]}</button>`).join('');
   let h=c.msgs.map((m,i)=>{const d=m.at?fD(m.at):'';const sep=d&&d!==lastD?`<div class="day">${esc(d)}</div>`:'';if(d)lastD=d;return sep+item(m,i,c)}).join('');
-  if(!c.msgs.length)h=`<p class="note" style="text-align:center;margin-top:24px">Paste ${esc(c.name)}'s message below, or type / speak what you want to tell them (Manglish or Malayalam is fine).</p>`;
+  if(!c.msgs.length&&id===ME)h=`<div class="empty" style="margin-top:12px;text-align:start"><p style="font-weight:600;margin:0 0 6px">Talk to me like a colleague</p><p lang="ml" style="margin:0 0 8px">നിങ്ങളെ കുറിച്ച്, നിങ്ങളുടെ ജോലി, supplier-മാരോട് എങ്ങനെ സംസാരിക്കാനാണ് ഇഷ്ടം, എങ്ങനെ bargain ചെയ്യുന്നു എന്നൊക്കെ പറയൂ. ഞാൻ അത് ഓർത്തുവെച്ച് എല്ലാ supplier reply-യിലും ഉപയോഗിക്കും.</p><p class="note" style="margin:0">You can also ask about your suppliers, e.g. "Allie-de last price entha?" or "aarkokke reply kodukkanund?"</p></div>`;
+  else if(!c.msgs.length)h=`<p class="note" style="text-align:center;margin-top:24px">Paste ${esc(c.name)}'s message below, or type / speak what you want to tell them (Manglish or Malayalam is fine).</p>`;
   if(busy===id)h+='<div class="busy"><span class="dot"></span>Thinking…</div>';
   $('#log').innerHTML=h;$('#send').disabled=busy===id;
 }
@@ -290,10 +298,51 @@ function line(m){const d=m.at?'['+fD(m.at)+' '+fT(m.at)+'] ':'';
   if(m.r==='me')return d+'MESSAGE SENT TO SUPPLIER: '+cut(m.t,1000);
   return d+'ASSISTANT: '+cut(m.say,400)+(m.en?'\nDRAFT FOR SUPPLIER '+(m.sent?'(USER SENT THIS)':'(not marked as sent)')+': '+cut(m.en,1000):'')}
 function hist(c,n){const all=c.msgs,part=all.slice(-n);return (all.length>n?`(${all.length-n} older messages not shown; see supplier notes)\n\n`:'')+(part.map(line).join('\n\n')||'(nothing yet)')}
+function learn(add,rm){
+  let lines=S(me.memory).split('\n').map(S).filter(Boolean);
+  rm.forEach(r=>{const k=r.toLowerCase();lines=lines.filter(l=>!l.toLowerCase().includes(k))});
+  add.forEach(a=>{const l='- '+a.replace(/^-\s*/,'');if(!lines.some(x=>x.toLowerCase()===l.toLowerCase()))lines.push(l)});
+  me.memory=lines.join('\n').slice(-4000);
+}
+function suppliersBrief(){
+  return Object.values(contacts).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,25).map(c=>{
+    const last=c.msgs.slice(-4).map(m=>'   '+cut(line(m),300).replace(/\n/g,' ')).join('\n');
+    return `* ${c.name}${c.company?' ('+c.company+')':''}${c.updated?', last activity '+fD(c.updated):''}\n   Notes: ${cut(c.notes,400)||'none'}${last?'\n'+last:''}`}).join('\n')||'(no suppliers yet)';
+}
+function asstPrompt(h,text,hasImg){
+  return `You are the personal work assistant of ${me.name||'the user'}${me.company?' of '+me.company:''}, a purchase manager in Oman who buys from Chinese suppliers over WeChat. Their English is weak; they talk to you in Manglish (Malayalam in English letters), Malayalam script or simple English, often by voice typing with small mistakes. Today is ${fD(Date.now())}.
+What we buy: ${me.business||'not given'}.
+
+WHAT YOU ALREADY KNOW ABOUT THE USER (memory):
+${me.memory||'(nothing yet)'}
+
+THEIR SUPPLIERS (newest first, with notes and latest messages):
+${suppliersBrief()}
+
+This conversation so far, oldest first:
+${h}
+
+NEW MESSAGE FROM THE USER:
+${text||'(no text)'}
+${hasImg?'An image is attached.\n':''}
+Your jobs:
+1. Get to know the user: who they are, their company, products, how they work, how they negotiate, payment and shipping preferences, how they like messages to suppliers to sound, words or phrases they like or dislike. When they tell you something lasting like this, save it in "learned" as short, clear English facts (one fact per item, written so another assistant can follow it). Do not save one-off details, small talk or things already in memory. If they say something in memory is wrong or should be forgotten, put a few words from that memory line in "forget".
+2. Answer questions about their suppliers using only the supplier data above; say plainly when you don't know.
+3. Give practical advice on buying, negotiating and follow-up. If they ask you to write a message, put the English text in "message".
+Ask at most one short follow-up question when it helps you learn about how they work.
+
+Reply in the style the user writes in: Manglish if they write in English letters, Malayalam script if they write in Malayalam script; if unclear, Manglish. Keep trade words (price, MOQ, sample, FOB, payment) in English. Be short, warm and practical, like a helpful colleague.
+
+Answer with ONLY a JSON object, no other text:
+{"reply": "your answer to the user",
+"learned": ["new lasting facts about the user, or empty list"],
+"forget": ["words identifying memory lines to remove, or empty list"],
+"message": "an English message for a supplier if they asked for one, otherwise \"\""}`;
+}
 function buildPrompt(c,h,text,hasImg){
   return `You are a helpful assistant for ${me.name||'a purchase manager'}${me.company?' of '+me.company:''}, a purchase manager in Oman who chats on WeChat with Chinese suppliers. The user's English is weak. They write to you in Manglish (Malayalam in English letters), Malayalam script or simple English, and they paste the supplier's messages here. This chat is only about one supplier.
 What we buy: ${me.business||'not given'}.
-Supplier: ${c.name}${c.company?' ('+c.company+')':''}. Notes about this supplier: ${c.notes||'none'}.
+${me.memory?'About the user and their work style (follow this when writing and advising):\n'+cut(me.memory,3000)+'\n':''}Supplier: ${c.name}${c.company?' ('+c.company+')':''}. Notes about this supplier: ${c.notes||'none'}.
 
 Recent chat with this supplier, oldest first:
 ${h}
@@ -337,12 +386,19 @@ async function send(id){
   if(!text&&!shot){ta.focus();return}
   if(!key()){settings();toast('Add your AI key first');return}
   if(busy)return;
+  if(recording()){stopMic();return}
   stopMic();
-  const c=contacts[id],img=shot,h=hist(c,HIST),txt=ta.value.trim();
+  const c=C(id),img=shot,h=hist(c,HIST),txt=ta.value.trim();
   const um={r:'u',t:txt,at:Date.now()};if(img)um.img=true;
   c.msgs.push(um);trim(c);c.updated=Date.now();
   ta.value='';grow();setShot(null);busy=id;save();renderChat(id);scrollEnd();
   try{
+    if(id===ME){
+      const j=parse(await ask(asstPrompt(h,txt,!!img),{img,json:true}));
+      const add=(Array.isArray(j.learned)?j.learned:[]).map(S).filter(Boolean),rm=(Array.isArray(j.forget)?j.forget:[]).map(S).filter(Boolean);
+      if(add.length||rm.length)learn(add,rm);
+      c.msgs.push({r:'a',say:S(j.reply),en:S(j.message),notes:add.length?'Saved to memory:\n'+add.map(x=>'- '+x).join('\n'):'',at:Date.now()});trim(c);c.updated=Date.now();save();return;
+    }
     const j=parse(await ask(buildPrompt(c,h,txt,!!img),{img,json:true}));
     if(img&&S(j.supplier_text))um.sup=S(j.supplier_text);
     c.msgs.push({r:'a',say:S(j.say),en:S(j.message),ml:S(j.meaning),short:S(j.short),notes:S(j.notes),tone:toneOf(c),at:Date.now()});trim(c);c.updated=Date.now();save();
@@ -357,19 +413,85 @@ async function copyText(t){
     try{const x=Object.assign(document.createElement('textarea'),{value:t});document.body.append(x);x.select();const ok=document.execCommand('copy');x.remove();return ok}catch(e2){return false}}
 }
 
-/* ---------- voice (phone's own speech recognition) ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
-function stopMic(){if(rec){try{rec.stop()}catch(e){}}}
+/* ---------- voice ----------
+   AI mode (default): record your voice, the AI writes exactly what you said (best for Malayalam).
+   Phone mode: the browser's own speech recognition (free, but weaker). */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,mr=null,mrTimer=null;
+const recording=()=>!!(mr&&mr.state==='recording');
+function stopMic(){if(rec){try{rec.stop()}catch(e){}}if(recording())mr.stop()}
+function liveMsg(t){const p=$('#live-in');p.textContent=t||'';p.classList.toggle('hide',!t)}
+function canAIVoice(){return !!(navigator.mediaDevices&&window.MediaRecorder&&(cfg.provider==='gemini'||cfg.provider==='openai'))&&!!key()}
 function micClick(){
+  if(rec||recording()){stopMic();return}
+  if($('#micbtn').dataset.working){toast('Still writing your words…');return}
+  if(cfg.voiceMode!=='phone'&&canAIVoice())return aiMic();
+  phoneMic();
+}
+async function aiMic(){
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}})}
+  catch(e){toast('Allow the microphone for this app (tap the lock / lion icon in the address bar)',5000);return}
+  const chunks=[];const t0=Date.now();
+  try{mr=new MediaRecorder(stream)}catch(e){stream.getTracks().forEach(t=>t.stop());phoneMic();return}
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=async()=>{
+    clearInterval(mrTimer);stream.getTracks().forEach(t=>t.stop());const btn=$('#micbtn');btn.classList.remove('on');
+    const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});mr=null;
+    if(Date.now()-t0<800||!blob.size){liveMsg('');return}
+    btn.dataset.working='1';liveMsg('Writing your words…');
+    try{const t=S(await transcribe(blob));const f=$('#in');if(t){f.value=f.value.trim()?f.value.trim()+' '+t:t;grow();f.focus()}else toast('No words heard, try again')}
+    catch(e){toast(e.code==='novoice'?'Voice needs a Gemini or OpenAI key. Using phone voice instead.':errText(e),6000)}
+    finally{delete btn.dataset.working;liveMsg('')}
+  };
+  mr.start(1000);$('#micbtn').classList.add('on');
+  const tick=()=>{const s=Math.round((Date.now()-t0)/1000);liveMsg(`Recording ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}  ·  tap the mic again to stop`);if(s>=180)stopMic()};
+  tick();mrTimer=setInterval(tick,500);
+}
+async function toWav(blob){
+  // 16 kHz mono WAV, volume raised so quiet words are heard
+  const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();
+  const buf=await ac.decodeAudioData(await blob.arrayBuffer());try{ac.close()}catch(e){}
+  const sr=16000,off=new OfflineAudioContext(1,Math.max(1,Math.ceil(buf.duration*sr)),sr);
+  const src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();
+  const d=(await off.startRendering()).getChannelData(0);
+  let pk=0;for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);if(v>pk)pk=v}
+  const g=pk>0?Math.min(10,.9/pk):1;
+  const out=new DataView(new ArrayBuffer(44+d.length*2));
+  const w=(o,str)=>{for(let i=0;i<str.length;i++)out.setUint8(o+i,str.charCodeAt(i))};
+  w(0,'RIFF');out.setUint32(4,36+d.length*2,true);w(8,'WAVE');w(12,'fmt ');out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,1,true);
+  out.setUint32(24,sr,true);out.setUint32(28,sr*2,true);out.setUint16(32,2,true);out.setUint16(34,16,true);w(36,'data');out.setUint32(40,d.length*2,true);
+  for(let i=0;i<d.length;i++){const v=Math.max(-1,Math.min(1,d[i]*g));out.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
+  return new Blob([out],{type:'audio/wav'});
+}
+const VOICE_PROMPT=`Transcribe this voice note exactly, word for word. The speaker is a Malayali purchase manager speaking Malayalam mixed with English words (Manglish), sometimes quietly or quickly.
+Rules:
+- Write every word that is said, including short or quiet words. Do not summarise, translate, correct, answer or add anything.
+- Write Malayalam words in Malayalam script. Write English words (price, sample, MOQ, carton, payment, shipment, names, model numbers) in English letters, as said.
+- Write numbers as digits.
+- If nothing is said, return an empty answer.
+Return only the transcript text.`;
+async function transcribe(blob){
+  let wav=blob;try{wav=await toWav(blob)}catch(e){}
+  if(cfg.provider==='gemini')return ask(VOICE_PROMPT,{img:wav,voice:true});
+  if(cfg.provider==='openai'){
+    for(const m of ['gpt-4o-transcribe','whisper-1']){
+      const fd=new FormData();fd.append('file',wav,wav.type==='audio/wav'?'voice.wav':'voice.webm');fd.append('model',m);fd.append('language','ml');
+      fd.append('prompt','Malayalam mixed with English trade words like price, sample, MOQ, carton, payment, shipment.');
+      try{const j=await call('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{'Authorization':'Bearer '+key()},body:fd});return j.text||''}
+      catch(e){if(e.code!=='model'||m==='whisper-1')throw e}
+    }
+  }
+  throw new AIErr('no voice','novoice');
+}
+function phoneMic(){
   const f=$('#in');
   if(!SR){toast('Use the mic on your phone keyboard and speak in Malayalam',4000);f.focus();return}
-  if(rec){stopMic();return}
   rec=new SR();rec.lang=cfg.voice||'ml-IN';rec.interimResults=true;rec.continuous=true;
   const start=f.value.trim();let fin='';
   rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+' ';else it+=r[0].transcript}
-    f.value=(start?start+' ':'')+fin.trim();grow();const p=$('#live-in');p.textContent=it;p.classList.toggle('hide',!it)};
+    f.value=(start?start+' ':'')+fin.trim();grow();liveMsg(it)};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('Allow the microphone for this app, or use the keyboard mic',4000);else if(e.error!=='no-speech'&&e.error!=='aborted')toast('Voice did not work, try again')};
-  rec.onend=()=>{rec=null;$('#micbtn').classList.remove('on');$('#live-in').classList.add('hide')};
+  rec.onend=()=>{rec=null;$('#micbtn').classList.remove('on');liveMsg('')};
   try{rec.start();$('#micbtn').classList.add('on')}catch(e){rec=null;toast('Voice did not work, try again')}
 }
 
@@ -405,8 +527,10 @@ function profileForm(){
   <form id="pf"><label for="pn">My name</label><input id="pn" value="${esc(me.name)}" placeholder="Your name">
   <label for="pc">Company</label><input id="pc" value="${esc(me.company)}" placeholder="Company name, Oman">
   <label for="pb">What we buy</label><textarea id="pb" rows="3" placeholder="Car electronics, building materials…">${esc(me.business)}</textarea>
-  <div class="row" style="margin-top:16px"><button class="btn" type="submit" style="flex:1">Save</button><button class="btn sec" type="button" data-close>Cancel</button></div></form>`);
-  $('#pf').onsubmit=e=>{e.preventDefault();me={name:$('#pn').value.trim(),company:$('#pc').value.trim(),business:$('#pb').value.trim()};save();closeSheet();toast('Saved')};
+  <label for="pm">What the app knows about me (memory)</label><textarea id="pm" rows="8" placeholder="- I always ask for photos before shipment&#10;- I prefer 30% advance, 70% before shipment">${esc(me.memory||'')}</textarea>
+  <p class="note" style="margin:6px 0 0" lang="ml">My Assistant-നോട് സംസാരിക്കുമ്പോൾ ഇത് തനിയെ കൂടും. തെറ്റുള്ളത് ഇവിടെ തിരുത്തുകയോ മായ്ക്കുകയോ ചെയ്യാം.</p>
+  <div class="row" style="margin-top:16px"><button class="btn" type="submit" style="flex:1">Save</button><button class="btn sec" type="button" data-close>Cancel</button></div>${route()===ME?`<div class="row" style="margin-top:18px"><button class="btn sec" type="button" data-clear="${ME}">Clear assistant chat (memory stays)</button></div>`:''}</form>`);
+  $('#pf').onsubmit=e=>{e.preventDefault();me={name:$('#pn').value.trim(),company:$('#pc').value.trim(),business:$('#pb').value.trim(),memory:$('#pm').value.trim()};save();closeSheet();toast('Saved')};
 }
 function settings(){
   const p=cfg.provider;
@@ -423,7 +547,9 @@ function settings(){
   <div class="row" style="margin-top:12px"><button class="btn" type="button" id="stest" style="flex:1">Save and test key</button></div>
   <p id="sres" class="note" aria-live="polite"></p>
   <h3>Voice</h3>
-  <label for="sv">Mic language</label><select id="sv"><option value="ml-IN"${cfg.voice==='ml-IN'?' selected':''}>Malayalam</option><option value="en-IN"${cfg.voice==='en-IN'?' selected':''}>English (India)</option></select>
+  <label for="svm">Voice typing</label><select id="svm"><option value="ai"${cfg.voiceMode!=='phone'?' selected':''}>AI voice (most accurate, Malayalam)</option><option value="phone"${cfg.voiceMode==='phone'?' selected':''}>Phone voice (free, live words)</option></select>
+  <p class="note" style="margin:6px 0 0" lang="ml">AI voice: mic അമർത്തി സംസാരിക്കുക, കഴിഞ്ഞാൽ വീണ്ടും mic അമർത്തുക. ചെറിയ വാക്കുകൾ പോലും ശരിയായി എഴുതും. എഴുതിയത് നോക്കി തിരുത്തിയിട്ട് അയക്കാം. (Gemini അല്ലെങ്കിൽ OpenAI key വേണം.)</p>
+  <label for="sv">Phone voice language</label><select id="sv"><option value="ml-IN"${cfg.voice==='ml-IN'?' selected':''}>Malayalam</option><option value="en-IN"${cfg.voice==='en-IN'?' selected':''}>English (India)</option></select>
   <h3>Backup</h3>
   <p class="note" style="margin:0 0 8px">All chats are only on this phone. Save a backup file sometimes (to Google Drive or WhatsApp to yourself). ${cfg.lastBackup?'Last backup: '+fD(cfg.lastBackup):'No backup yet.'}</p>
   <div class="row"><button class="btn sec" type="button" data-export style="flex:1">Save backup</button><button class="btn sec" type="button" id="simport" style="flex:1">Restore backup</button></div>
@@ -436,6 +562,7 @@ function settings(){
   $('#skpaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t)$('#sk').value=t.trim()}catch(e){toast('Long-press the box and tap Paste')}};
   $('#sq').onchange=()=>{cfg.speed=$('#sq').value;saveCfg();const v=$('#sp').value,o=$('#sm').options[0];if(o)o.textContent='Auto ('+defModel(v)+')'};
   $('#sv').onchange=()=>{cfg.voice=$('#sv').value;saveCfg()};
+  $('#svm').onchange=()=>{cfg.voiceMode=$('#svm').value;saveCfg()};
   $('#simport').onclick=()=>$('#impfile').click();
   $('#sm').onchange=()=>{const v=$('#sp').value;cfg.model[v]=$('#sm').value;saveCfg()};
   $('#stest').onclick=async()=>{
@@ -459,7 +586,7 @@ function confirmSheet(text,yes,fn){
 
 /* ---------- backup ---------- */
 async function exportData(){
-  const data=JSON.stringify({app:'supplier-reply',version:1,saved:Date.now(),me,contacts},null,1);
+  const data=JSON.stringify({app:'supplier-reply',version:1,saved:Date.now(),me,contacts,asst},null,1);
   const name='supplier-reply-backup-'+new Date().toLocaleDateString('en-CA')+'.json';
   const file=new File([data],name,{type:'application/json'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -470,7 +597,7 @@ async function importData(f){
   try{const d=JSON.parse(await f.text());if(!d||d.app!=='supplier-reply'||!d.contacts)throw 0;
     const n=Object.keys(d.contacts).length;
     confirmSheet(`Restore ${n} suppliers from this backup? Suppliers with the same name are replaced by the backup.`,'Restore',()=>{
-      Object.entries(d.contacts).forEach(([k,v])=>contacts[k]=cleanC(v));if(d.me)me={...me,...d.me};save();location.hash='';render();toast('Restored')});
+      Object.entries(d.contacts).forEach(([k,v])=>contacts[k]=cleanC(v));if(d.me)me={...me,...d.me};if(d.asst)asst={...cleanC(d.asst),name:'My Assistant'};save();location.hash='';render();toast('Restored')});
   }catch(e){toast('This is not a Supplier Reply backup file')}
 }
 
@@ -479,19 +606,19 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.id==='micbtn'){micClick();return}
   const id=route();
-  if(t.dataset.open){location.hash='chat-'+t.dataset.open;return}
+  if(t.dataset.open){location.hash=t.dataset.open===ME?'assistant':'chat-'+t.dataset.open;return}
   if(t.dataset.add!==undefined||t.id==='add'){contactForm(null);return}
   if(t.dataset.close!==undefined){closeSheet();return}
   if(t.dataset.settings!==undefined||t.id==='setbtn'){settings();return}
   if(t.dataset.export!==undefined){exportData();return}
   if(t.id==='back'){location.hash='';return}
-  if(t.id==='hbtn'){id?contactForm(id):profileForm();return}
+  if(t.id==='hbtn'){id&&id!==ME?contactForm(id):profileForm();return}
   if(t.dataset.rm){const r=t.dataset.rm;confirmSheet('Delete '+contacts[r].name+' and this chat?','Delete',()=>{delete contacts[r];save();location.hash=''});return}
-  if(t.dataset.clear){const r=t.dataset.clear;confirmSheet('Clear all messages in this chat?','Clear',()=>{contacts[r].msgs=[];save();render()});return}
+  if(t.dataset.clear){const r=t.dataset.clear;confirmSheet('Clear all messages in this chat?','Clear',()=>{C(r).msgs=[];save();render()});return}
   if(t.dataset.savenote){const c=contacts[t.dataset.savenote];if(c&&summary.last){c.notes=(c.notes?c.notes+'\n\n':'')+'Summary '+fD(Date.now())+':\n'+summary.last;c.notes=c.notes.slice(-4000);save();closeSheet();toast('Saved to supplier notes')}return}
   if(t.id==='noshot'){setShot(null);return}
   if(!id)return;
-  const c=contacts[id];
+  const c=C(id);
   if(t.id==='sumbtn'){summary(id);return}
   if(t.id==='send'){send(id);return}
   if(t.id==='attach'){$('#file').click();return}
