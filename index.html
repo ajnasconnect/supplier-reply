@@ -133,9 +133,9 @@ const S=v=>String(v??'').trim();
 let shot=null,busy=null;
 let me={name:'',company:'',business:''};
 let contacts={};
-let cfg={provider:'gemini',keys:{},model:{},voice:'ml-IN',lastBackup:0};
+let cfg={speed:'fast',provider:'gemini',keys:{},model:{},voice:'ml-IN',lastBackup:0};
 const LS='supplier-reply-app-v1',LSC='supplier-reply-app-cfg';
-const HIST=16;            // messages sent to the AI with each request (older ones are skipped to save cost)
+const HIST=12;            // messages sent to the AI with each request (older ones are skipped to save cost)
 const KEEP=400;           // messages kept on the phone per supplier
 const TONES={polite:['Polite','courteous and respectful; use please and thank you naturally.'],kind:['Kind','warm, friendly and appreciative; builds a good relationship with the supplier.'],casual:['Casual','relaxed and friendly, like a contact you know well; short, but still correct professional English (no slang).'],formal:['Formal','very proper business English; complete sentences, no contractions, respectful and precise.'],firm:['Firm','clear, direct and confident; states requirements and deadlines plainly; still respectful, never rude.']};
 const toneOf=c=>TONES[c&&c.tone]?c.tone:'polite';
@@ -159,13 +159,16 @@ function trim(c){if(c.msgs.length>KEEP)c.msgs=c.msgs.slice(-KEEP)}
 
 /* ---------- AI providers (your own API key, called straight from this phone) ---------- */
 const PROV={
-  gemini:{name:'Google Gemini',def:'gemini-flash-latest',keyUrl:'https://aistudio.google.com/apikey'},
-  claude:{name:'Anthropic Claude',def:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
-  openai:{name:'OpenAI (ChatGPT)',def:'gpt-5-mini',keyUrl:'https://platform.openai.com/api-keys'}
+  gemini:{name:'Google Gemini',def:'gemini-flash-latest',fast:'gemini-flash-lite-latest',keyUrl:'https://aistudio.google.com/apikey'},
+  claude:{name:'Anthropic Claude',def:'claude-haiku-5-5',fast:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
+  openai:{name:'OpenAI (ChatGPT)',def:'gpt-5-mini',fast:'gpt-5-nano',keyUrl:'https://platform.openai.com/api-keys'}
 };
 const cleanKey=k=>String(k||'').replace(/[\s\u200b-\u200d\ufeff"'`]/g,'');
 const key=()=>cleanKey(cfg.keys[cfg.provider]);
-const model=()=>S(cfg.model[cfg.provider])||PROV[cfg.provider].def;
+const fast=()=>cfg.speed!=='best';
+const defModel=p=>fast()&&!badFast[p]?PROV[p].fast:PROV[p].def;
+const badFast={};       // set when the fast model is not available on this key
+const model=()=>S(cfg.model[cfg.provider])||defModel(cfg.provider);
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 class AIErr extends Error{constructor(msg,code){super(msg);this.code=code}}
 async function call(url,opt){
@@ -179,14 +182,25 @@ async function call(url,opt){
     throw new AIErr(m,code)}
   return j;
 }
+const gemLevel={},oaEffort={};
 async function ask(prompt,{img=null,json=false}={}){
   const k=key();if(!k)throw new AIErr('No API key','nokey');
   const p=cfg.provider,m=model();
   const data=img?await b64(img):null,mime=img&&img.type||'image/jpeg';
   if(p==='gemini'){
     const parts=[];if(data)parts.push({inline_data:{mime_type:mime,data}});parts.push({text:prompt});
-    const body={contents:[{role:'user',parts}],generationConfig:json?{responseMimeType:'application/json'}:{}};
-    const j=await call(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify(body)});
+    // thinking makes answers slow: ask for the least thinking the model allows, step up if it refuses
+    const levels=fast()?['minimal','low',null]:['low',null];
+    let j=null,last=null;
+    for(const lv of levels.slice(Math.max(0,(m in gemLevel?levels.indexOf(gemLevel[m]):0)))){
+      const gc=json?{responseMimeType:'application/json'}:{};if(lv)gc.thinkingConfig={thinkingLevel:lv};
+      try{j=await call(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:gc})});gemLevel[m]=lv;break}
+      catch(e){last=e;if(!/think/i.test(e.message||''))break}
+    }
+    if(!j){
+      if(last&&last.code==='model'&&!S(cfg.model.gemini)&&m===PROV.gemini.fast){badFast.gemini=1;return ask(prompt,{img,json})}
+      throw last;
+    }
     const c=j&&j.candidates&&j.candidates[0];
     const t=c&&c.content&&(c.content.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
     if(!t)throw new AIErr((j&&j.promptFeedback&&j.promptFeedback.blockReason)||(c&&c.finishReason)||'Empty answer','other');
@@ -200,7 +214,13 @@ async function ask(prompt,{img=null,json=false}={}){
   }
   const content=[{type:'text',text:prompt}];if(data)content.push({type:'image_url',image_url:{url:`data:${mime};base64,${data}`}});
   const body={model:m,messages:[{role:'user',content}]};if(json)body.response_format={type:'json_object'};
-  const j=await call('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify(body)});
+  if(/^(gpt-5|o\d)/.test(m)&&oaEffort[m]!==false)body.reasoning_effort=fast()?'minimal':'low';
+  const go=()=>call('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify(body)});
+  let j;
+  try{j=await go()}catch(e){
+    if(body.reasoning_effort&&/reasoning/i.test(e.message||'')){oaEffort[m]=false;delete body.reasoning_effort;j=await go()}
+    else if(e.code==='model'&&!S(cfg.model.openai)&&m===PROV.openai.fast){badFast.openai=1;return ask(prompt,{img,json})}
+    else throw e}
   const t=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
   if(!t)throw new AIErr('Empty answer','other');return t;
 }
@@ -397,7 +417,9 @@ function settings(){
   <label for="sk">API key</label>
   <div class="row"><input id="sk" type="password" autocomplete="off" spellcheck="false" placeholder="Paste key here" style="flex:1" value="${esc(cfg.keys[p]||'')}"><button class="btn sec" type="button" id="skpaste">Paste</button></div>
   <p class="note" style="margin:6px 0 0">The key is saved only on this phone. Do not share it with anyone. <span lang="ml">ഈ key ആർക്കും അയക്കരുത്.</span></p>
-  <label for="sm">Model</label><select id="sm"><option value="">Auto (${esc(PROV[p].def)})</option>${cfg.model[p]?`<option selected>${esc(cfg.model[p])}</option>`:''}</select>
+  <label for="sm">Model</label><select id="sm"><option value="">Auto (${esc(defModel(p))})</option>${cfg.model[p]?`<option selected>${esc(cfg.model[p])}</option>`:''}</select>
+  <label for="sq">Speed</label><select id="sq"><option value="fast"${fast()?' selected':''}>Fast (quick answers)</option><option value="best"${fast()?'':' selected'}>Best quality (slower)</option></select>
+  <p class="note" style="margin:6px 0 0" lang="ml">Fast: 2-5 സെക്കൻഡിൽ മറുപടി. Best quality: കുറച്ച് കൂടി നല്ല English, പക്ഷേ കൂടുതൽ സമയം എടുക്കും.</p>
   <div class="row" style="margin-top:12px"><button class="btn" type="button" id="stest" style="flex:1">Save and test key</button></div>
   <p id="sres" class="note" aria-live="polite"></p>
   <h3>Voice</h3>
@@ -410,8 +432,9 @@ function settings(){
     $('#howto').innerHTML=v==='gemini'?`<b>ഫ്രീ Gemini key എടുക്കാൻ:</b><ol><li><a href="${u}" target="_blank" rel="noopener">aistudio.google.com/apikey</a> തുറക്കുക, Gmail കൊണ്ട് sign in ചെയ്യുക.</li><li><b>Create API key</b> അമർത്തുക.</li><li>Key copy ചെയ്യുക, താഴെ Paste അമർത്തുക.</li><li><b>Save and test key</b> അമർത്തുക.</li></ol>`
     :`<b>${esc(PROV[v].name)} key:</b> <a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a> തുറന്ന് key ഉണ്ടാക്കുക. ഇതിന് account-ൽ കുറച്ച് credit (പണം) വേണം.`};
   how();
-  $('#sp').onchange=()=>{const v=$('#sp').value;$('#sk').value=cfg.keys[v]||'';$('#sm').innerHTML=`<option value="">Auto (${esc(PROV[v].def)})</option>${cfg.model[v]?`<option selected>${esc(cfg.model[v])}</option>`:''}`;$('#sres').textContent='';how()};
+  $('#sp').onchange=()=>{const v=$('#sp').value;$('#sk').value=cfg.keys[v]||'';$('#sm').innerHTML=`<option value="">Auto (${esc(defModel(v))})</option>${cfg.model[v]?`<option selected>${esc(cfg.model[v])}</option>`:''}`;$('#sres').textContent='';how()};
   $('#skpaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t)$('#sk').value=t.trim()}catch(e){toast('Long-press the box and tap Paste')}};
+  $('#sq').onchange=()=>{cfg.speed=$('#sq').value;saveCfg();const v=$('#sp').value,o=$('#sm').options[0];if(o)o.textContent='Auto ('+defModel(v)+')'};
   $('#sv').onchange=()=>{cfg.voice=$('#sv').value;saveCfg()};
   $('#simport').onclick=()=>$('#impfile').click();
   $('#sm').onchange=()=>{const v=$('#sp').value;cfg.model[v]=$('#sm').value;saveCfg()};
@@ -423,8 +446,8 @@ function settings(){
     try{const t=await ask('Reply with only the word OK.');
       let ms=[];try{ms=await listModels(v,k)}catch(e){}
       let cur=cfg.model[v];
-      if(!cur&&ms.length&&!ms.includes(PROV[v].def)&&v!=='gemini'){cur=ms.find(m=>/mini|haiku/.test(m))||ms[0];cfg.model[v]=cur;saveCfg()}
-      $('#sm').innerHTML=`<option value="">Auto (${esc(PROV[v].def)})</option>`+ms.map(m=>`<option${m===cur?' selected':''}>${esc(m)}</option>`).join('');
+      if(!cur&&ms.length&&!ms.includes(defModel(v))&&v!=='gemini'){cur=ms.find(m=>/mini|haiku/.test(m))||ms[0];cfg.model[v]=cur;saveCfg()}
+      $('#sm').innerHTML=`<option value="">Auto (${esc(defModel(v))})</option>`+ms.map(m=>`<option${m===cur?' selected':''}>${esc(m)}</option>`).join('');
       r.innerHTML=`<span class="ok">Working ✓</span> <span lang="ml">Key ശരിയാണ്. ഇനി supplier chat തുടങ്ങാം.</span> <span class="note">(${esc(cut(t,20))})</span>`;
     }catch(e){r.innerHTML=`<span class="bad">${esc(errText(e))}</span><br><span class="note">${esc(cut(e.message,200))}</span>`}
   };
