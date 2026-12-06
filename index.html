@@ -3,27 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#00a86b">
+<meta name="theme-color" content="#3a5fe8">
 <title>Supplier Reply</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=Noto+Sans+Malayalam:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Noto+Sans+Malayalam:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, practical work tool for a busy buyer; talks to him like a colleague in Manglish or Malayalam, writes English for the supplier.
-   IDEA: one running conversation per supplier, like a chat with an assistant: paste or say, get the message to send.
-   PICTURE: the conversation itself, the English message set as a quoted slip with Copy and Sent beside it.
-   COLOUR and TYPE: white, emerald #00a86b band, pale pink #ffd6e0 accents, black ink; night #04140d. Schibsted Grotesk + Noto Sans Malayalam.
-   LAYOUT: one phone column; supplier list -> one chat per supplier; one input box with mic pinned at the bottom. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef6f1);--mute:light-dark(#5b6560,#9fb3a8);--em:#00a86b;--emd:light-dark(#007a4e,#3ddc97);--pk:light-dark(#ffd6e0,#3a2229);--card:light-dark(#f3f5f4,#0c2419);--line:light-dark(#dfe5e2,#1c3a2c);--ub:light-dark(#e3f6ec,#123a29)}
+   IDEA: a native-feeling buyer's dashboard: big coloured count tiles that open the work, one chat per supplier.
+   PICTURE: the tile grid of live counts under a blue-violet gradient header; in chats, the English message as a quoted slip with Copy and Sent.
+   COLOUR and TYPE: blue #2f6bea to violet #7a4cf0 gradient, saturated tile gradients, near-black night ground #12141b; Roboto + Noto Sans Malayalam.
+   LAYOUT: one phone column, gradient header, summary cards, 2-column tiles, floating + button, bottom tab bar; chats full screen with the composer pinned. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f4fa,#12141b);--ink:light-dark(#10131d,#eef0f7);--mute:light-dark(#5b6274,#9ca3b8);--em:#4a5cf0;--emd:light-dark(#3443d4,#9aa5ff);--pk:light-dark(#ffe0ea,#3a2431);--card:light-dark(#ffffff,#1d2130);--line:light-dark(#e1e4ef,#2b3043);--ub:light-dark(#e4e8ff,#252b4a);--grad:linear-gradient(135deg,#2f6bea,#7a4cf0);--bar:light-dark(#ffffff,#0d0f15)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","Noto Sans Malayalam",system-ui,sans-serif;overflow-x:clip}
-header{position:sticky;top:0;z-index:5;background:var(--em);color:#fff;display:flex;align-items:center;gap:6px;padding:8px max(3vw,10px);min-height:58px}
-header h1{font-size:19px;font-weight:800;margin:0;flex:1;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,"Noto Sans Malayalam",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:var(--grad);color:#fff;display:flex;align-items:center;gap:8px;padding:10px max(4vw,12px);min-height:64px}
+header h1{font-size:20px;font-weight:700;margin:0;flex:1;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header small{display:block;font-size:13px;font-weight:400;opacity:.9}
-.hb{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;min-height:44px;min-width:44px;padding:0 11px;font:inherit;font-size:14.5px;cursor:pointer}
-main{max-width:760px;margin:0 auto;padding:14px max(4vw,12px) 40px}
+.hb{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:14px;min-height:46px;min-width:46px;display:grid;place-items:center;padding:0 11px;font:inherit;font-size:14.5px;cursor:pointer}
+main{max-width:760px;margin:0 auto;padding:14px max(4vw,12px) 120px}
+.hb svg{width:22px;height:22px}
+.avatar{flex:none;width:46px;height:46px;border-radius:14px;background:#0d0f15;color:#8fb0ff;display:grid;place-items:center;font-weight:900;font-size:17px;letter-spacing:.5px}
+.hero{background:var(--grad);margin:-14px calc(-1 * max(4vw,12px)) 16px;padding:4px max(4vw,12px) 22px;border-radius:0 0 30px 30px}
+.scard{background:#11131b;color:#eef0f7;border-radius:22px;padding:14px 16px;margin-top:12px;border-left:5px solid #4a8bff;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.scard.o{border-left-color:#ffae1a}
+.scard h3{margin:0 0 4px;font-size:18px;font-weight:700}
+.scard p{margin:0;color:#a9b0c4;font-size:15px}
+.scard .ln{display:flex;justify-content:space-between;gap:10px;font-size:15px;color:#d8dcea;padding:3px 0}
+.scard .ln b{font-weight:500}.scard .ln span{color:#a9b0c4;white-space:nowrap}
+.scard button{background:none;border:0;color:inherit;padding:0;text-align:start;width:100%}
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.tile{position:relative;border:0;border-radius:22px;padding:16px 16px 14px;min-height:132px;color:#fff;text-align:start;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 8px 20px rgba(0,0,0,.12)}
+.tile b{font-size:16px;font-weight:500;line-height:1.25;padding-right:18px}
+.tile .num{font-size:40px;font-weight:900;line-height:1.1}
+.tile small{font-size:14.5px;font-weight:500;opacity:.95}
+.tile::after{content:"↗";position:absolute;top:14px;right:16px;font-size:18px}
+.g1{background:linear-gradient(135deg,#2f6bea,#2848d8)}.g2{background:linear-gradient(135deg,#ef4444,#c0262d)}.g3{background:linear-gradient(135deg,#f59e0b,#df6f0a)}.g4{background:linear-gradient(135deg,#8b5cf6,#6d28d9)}
+.g5{background:linear-gradient(135deg,#ec4899,#be185d)}.g6{background:linear-gradient(135deg,#06b6d4,#0e7490)}.g7{background:linear-gradient(135deg,#10b981,#047857)}.g8{background:linear-gradient(135deg,#6366f1,#4338ca)}
+.g9{background:linear-gradient(135deg,#64748b,#334155)}.g10{background:linear-gradient(135deg,#14b8a6,#0f766e)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--bar);display:flex;justify-content:space-around;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.tab{flex:1;max-width:120px;border:0;background:none;color:var(--mute);border-radius:18px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12.5px;font-weight:500;min-height:58px}
+.tab svg{width:24px;height:24px}
+.tab[aria-current=page]{background:var(--grad);color:#fff}
+.fab{position:fixed;right:max(4vw,16px);bottom:calc(92px + env(safe-area-inset-bottom));z-index:9;width:64px;height:64px;border-radius:22px;border:0;background:linear-gradient(135deg,#ff7a2f,#ff3d6e);color:#fff;font-size:34px;line-height:1;box-shadow:0 10px 24px rgba(255,61,110,.4);display:grid;place-items:center}
+.page h2.pt2{font-size:24px;margin:4px 0 10px}
+.menu{background:var(--card);border-radius:18px;overflow:hidden}
+.menu button{display:flex;align-items:center;gap:14px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);padding:14px 16px;text-align:start;font-size:16px;min-height:56px}
+.menu button:last-child{border-bottom:0}
+.menu .mi{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700}
+.menu small{display:block;color:var(--mute);font-size:13px}
+.contact{background:var(--card)!important;border-radius:18px;border:0!important;margin-bottom:8px;padding:12px!important}
 button{font:inherit;cursor:pointer}
 button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--emd);outline-offset:2px}
 .btn{min-height:46px;border-radius:12px;border:0;padding:0 16px;font-weight:600;font-size:15.5px;background:var(--em);color:#fff}
@@ -37,7 +68,7 @@ label{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
 .contact .av{display:grid;color:light-dark(#7a1f3a,#ffd6e0);font-size:19px;overflow:visible}.contact .av.me{background:var(--em);color:#fff}.av svg{width:24px;height:24px}
 .contact b{display:block;font-size:17px}.contact span{display:block;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{background:var(--card);border-radius:16px;padding:22px;text-align:center}
-#chat{max-width:760px;margin:0 auto;min-height:calc(100dvh - 58px);display:flex;flex-direction:column}
+#chat{max-width:760px;margin:0 auto;min-height:calc(100dvh - 64px);display:flex;flex-direction:column}
 #log{flex:1;padding:16px max(4vw,12px) 10px;display:flex;flex-direction:column;gap:16px}
 .u{align-self:flex-end;max-width:86%;background:var(--ub);padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
 .lbl{display:block;font-size:12.5px;color:var(--mute);margin-bottom:2px;font-weight:600}
@@ -85,14 +116,14 @@ label{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
 .ml ol{margin:4px 0;padding-left:22px}
 .ml a{color:var(--emd);font-weight:600}
 .ok{color:var(--emd);font-weight:600}.bad{color:#d62d55;font-weight:600}
-.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:30;max-width:90vw;display:none}
-.banner{background:var(--pk);border-radius:12px;padding:10px 12px;font-size:14.5px;margin:0 0 12px}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:30;max-width:90vw;display:none}
+.banner{background:#11131b;color:#eef0f7;border-radius:22px;padding:14px 16px;font-size:15px;margin:12px 0 0;border-left:5px solid #ff3d6e}
 .banner button{margin-top:8px}
 .hide{display:none!important}
 .stg,.contact .stg{display:inline-block;font-size:12px;font-weight:600;border-radius:8px;padding:1px 8px;margin-left:6px;background:var(--pk);color:light-dark(#7a1f3a,#ffd6e0);vertical-align:2px}
 .stg.s-shipped{background:var(--ub);color:var(--emd)}
 .filters{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
-.today{background:var(--card);border-radius:16px;padding:12px 14px;margin:6px 0 10px}
+.today{background:var(--card);border-radius:18px;padding:12px 14px;margin:6px 0 10px}
 .today h2{font-size:17px;margin:0 0 6px}
 .tk{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
 .tk:first-of-type{border-top:0}
@@ -114,22 +145,28 @@ table.pt{width:100%;border-collapse:collapse;font-size:14px}
 <body>
 <header>
   <button class="hb hide" id="back" aria-label="Back">‹</button>
-  <h1 id="title">Supplier Reply<small>English replies for WeChat</small></h1>
+  <span class="avatar" id="avatar">SR</span>
+  <h1 id="title">Home</h1>
   <button class="hb hide" id="sumbtn">Follow-up</button>
-  <button class="hb" id="pricebtn">Prices</button>
-  <button class="hb" id="hbtn">Profile</button>
-  <button class="hb" id="setbtn" aria-label="Settings">⚙</button>
+  <button class="hb hide" id="hbtn">Info</button>
+  <button class="hb" id="searchbtn" aria-label="Search suppliers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
+  <button class="hb" id="asstbtn" aria-label="My Assistant"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.4 7.1 7.1 2.4-7.1 2.4L12 21.5l-2.4-7.1L2.5 12l7.1-2.4z"/></svg></button>
 </header>
-<main id="home">
-  <div id="banner" class="banner hide"></div>
+<main id="home" class="page">
+  <div class="hero"><div id="banner" class="banner hide"></div><div id="sumcards"></div></div>
+  <div class="tiles" id="tiles"></div>
+</main>
+<main id="sups" class="page hide">
+  <h2 class="pt2">Suppliers</h2>
   <div class="row" style="margin-bottom:6px">
-    <input id="q" placeholder="Search suppliers" aria-label="Search" style="flex:1">
-    <button class="btn" id="add">+ New</button>
+    <input id="q" placeholder="Search suppliers or items" aria-label="Search" style="flex:1">
   </div>
-  <div id="today"></div>
   <div class="filters" id="filters"></div>
   <div id="list"></div>
 </main>
+<main id="pricesPage" class="page hide"></main>
+<main id="fuPage" class="page hide"><h2 class="pt2">Follow-ups</h2><div id="today"></div></main>
+<main id="more" class="page hide"></main>
 <section id="chat" class="hide">
   <div id="log"></div>
   <div class="composer">
@@ -147,6 +184,14 @@ table.pt{width:100%;border-collapse:collapse;font-size:14px}
     </div>
   </div>
 </section>
+<button class="fab" id="fab" aria-label="New supplier">+</button>
+<nav class="tabbar" id="tabbar" aria-label="Main">
+  <button class="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</button>
+  <button class="tab" data-tab="suppliers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Suppliers</button>
+  <button class="tab" data-tab="prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>Prices</button>
+  <button class="tab" data-tab="followups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Follow-ups</button>
+  <button class="tab" data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</button>
+</nav>
 <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="impfile" accept=".json,application/json" class="hide">
@@ -296,57 +341,96 @@ function errText(e){
 
 /* ---------- screens ---------- */
 const route=()=>{const h=location.hash.slice(1);if(h==='assistant')return ME;return h.startsWith('chat-')&&contacts[h.slice(5)]?h.slice(5):null};
+const TABS=['home','suppliers','prices','followups','more'];
+function view(){if(route())return 'chat';const h=location.hash.slice(1).split('-')[0];return TABS.includes(h)?h:'home'}
+const PAGE={home:'#home',suppliers:'#sups',prices:'#pricesPage',followups:'#fuPage',more:'#more'};
+const TITLE={home:'Home',suppliers:'Suppliers',prices:'Prices',followups:'Follow-ups',more:'More'};
 function render(){
-  const id=route();
-  $('#home').classList.toggle('hide',!!id);$('#chat').classList.toggle('hide',!id);
-  $('#back').classList.toggle('hide',!id);$('#sumbtn').classList.toggle('hide',!id||id===ME);$('#tones').classList.toggle('hide',id===ME);$('#setbtn').classList.toggle('hide',!!id);$('#pricebtn').classList.toggle('hide',!!id);$('#acts').classList.toggle('hide',id===ME);
-  if(id===ME){$('#title').innerHTML='My Assistant<small>Talk about you, your work and suppliers</small>';$('#hbtn').textContent='Memory';renderChat(id)}
-  else if(id){const c=contacts[id];$('#title').innerHTML=esc(c.name)+'<small>'+esc(c.company||'Supplier')+(c.stage?' · '+STAGES[c.stage]:'')+'</small>';$('#hbtn').textContent='Info';renderChat(id)}
-  else{$('#title').innerHTML='Supplier Reply<small>English replies for WeChat</small>';$('#hbtn').textContent='Profile';renderToday();renderList();banner()}
+  const id=route(),v=view();
+  Object.entries(PAGE).forEach(([k,sel])=>$(sel).classList.toggle('hide',k!==v));
+  $('#chat').classList.toggle('hide',!id);$('#tabbar').classList.toggle('hide',!!id);$('#fab').classList.toggle('hide',!(v==='home'||v==='suppliers'));
+  $('#back').classList.toggle('hide',!id);$('#avatar').classList.toggle('hide',!!id);$('#searchbtn').classList.toggle('hide',!!id);$('#asstbtn').classList.toggle('hide',!!id);
+  $('#sumbtn').classList.toggle('hide',!id||id===ME);$('#hbtn').classList.toggle('hide',!id);
+  $('#tones').classList.toggle('hide',id===ME);$('#acts').classList.toggle('hide',id===ME);
+  document.querySelectorAll('.tab').forEach(b=>b.toggleAttribute('aria-current',false)||b.dataset.tab===v&&b.setAttribute('aria-current','page'));
+  $('#avatar').textContent=initials();
+  if(v!=='prices')$('#pricesPage').innerHTML='';
+  if(id===ME){$('#title').innerHTML='My Assistant<small>Talk about you, your work and suppliers</small>';$('#hbtn').textContent='Memory';renderChat(id);return}
+  if(id){const c=contacts[id];$('#title').innerHTML=esc(c.name)+'<small>'+esc(c.company||'Supplier')+(c.stage?' · '+STAGES[c.stage]:'')+'</small>';$('#hbtn').textContent='Info';renderChat(id);return}
+  $('#title').innerHTML=esc(TITLE[v])+(v==='home'?'<small>✓ Saved on this phone</small>':'');
+  badge();
+  if(v==='home'){banner();renderHome()}
+  else if(v==='suppliers'){const f=location.hash.slice(1).split('-')[1]||'';renderList.f=f;renderList()}
+  else if(v==='prices')pricesSheet(null,$('#pricesPage'));
+  else if(v==='followups')renderToday(true);
+  else renderMore();
+}
+function initials(){const n=S(me.name)||'Supplier Reply';return n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()}
+function counts(){
+  const t0=today0(),t1=t0+864e5,ot=openTasks(),cs=Object.values(contacts);
+  return{active:cs.filter(c=>c.stage!=='shipped').length,overdue:ot.filter(x=>x.t.due<t0).length,today:ot.filter(x=>x.t.due>=t0&&x.t.due<t1).length,
+    unsent:unsentList().length,prices:cs.reduce((n,c)=>n+c.prices.length,0),st:Object.fromEntries(Object.keys(STAGES).map(k=>[k,cs.filter(c=>c.stage===k).length]))}
+}
+function badge(){const k=counts(),n=k.overdue+k.today;try{navigator.setAppBadge&&(n?navigator.setAppBadge(n):navigator.clearAppBadge())}catch(e){}}
+function renderHome(){
+  const k=counts(),ot=openTasks().slice(0,3),un=unsentList().slice(0,3);
+  $('#sumcards').innerHTML=`<div class="scard"><button data-go="followups"><h3>Waiting from suppliers</h3>${ot.length?ot.map(x=>`<div class="ln"><b>${esc(x.c.name)} · ${esc(x.t.what)}</b><span>${x.t.due<today0()?'Late':x.t.due<today0()+864e5?'Today':esc(fD(x.t.due))}</span></div>`).join(''):'<p>Nothing pending. Reminders appear when a supplier promises something.</p>'}</button></div>
+  <div class="scard o"><button data-go="followups"><h3>Replies not sent</h3>${un.length?un.map(x=>`<div class="ln"><b>${esc(x.c.name)}</b><span>ready to copy</span></div>`).join(''):'<p>All replies are marked as sent.</p>'}</button></div>`;
+  const T=[['g1','Active suppliers',k.active,'suppliers-active'],['g2','Overdue follow-ups',k.overdue,'followups'],['g3','Due today',k.today,'followups'],['g4','Replies not sent',k.unsent,'followups'],
+    ['g5','Inquiry',k.st.inquiry,'suppliers-inquiry'],['g6','Sample',k.st.sample,'suppliers-sample'],['g7','PO placed',k.st.po,'suppliers-po'],['g8','Production',k.st.production,'suppliers-production'],
+    ['g9','Shipped',k.st.shipped,'suppliers-shipped'],['g10','Prices saved',k.prices,'prices']];
+  $('#tiles').innerHTML=T.map(([g,l,n,go])=>`<button class="tile ${g}" data-go="${go}"><b>${l}</b><span class="num">${n}</span><small>View list</small></button>`).join('');
+}
+function renderMore(){
+  const it=(go,c,i,l,sub)=>`<button data-go="${go}"><span class="mi" style="background:${c}">${i}</span><span style="flex:1">${l}${sub?`<small>${sub}</small>`:''}</span>›</button>`;
+  $('#more').innerHTML=`<h2 class="pt2">More</h2><div class="menu">
+  ${it('assistant','#7a4cf0','✦','My Assistant','Talk to the app about you and your work')}
+  ${it('profile','#2f6bea',esc(initials()),'My profile and memory','What the app knows about you')}
+  ${it('settings','#0e7490','⚙','Settings','AI key, speed, voice')}
+  ${it('export','#047857','⇩','Save backup',cfg.lastBackup?'Last backup: '+fD(cfg.lastBackup):'No backup yet')}
+  ${it('import','#df6f0a','⇧','Restore backup','From a backup file')}
+  </div><p class="note" style="margin:16px 4px" lang="ml">എല്ലാ chats-ഉം key-യും ഈ ഫോണിൽ മാത്രമാണ്. ആഴ്ചയിൽ ഒരിക്കൽ backup എടുത്ത് Google Drive-ൽ സൂക്ഷിക്കുക.</p>`;
 }
 function banner(){
   const b=$('#banner');let h='';
-  if(!key())h=`<b>Setup needed:</b> add your free AI key to start.<br><span lang="ml">ആദ്യം ⚙ Settings-ൽ നിങ്ങളുടെ AI key ചേർക്കുക.</span><br><button class="btn" data-settings>Open settings</button>`;
-  else if(Object.keys(contacts).length&&Date.now()-Math.max(cfg.lastBackup||0,cfg.firstUse||0)>7*864e5)h=`Chats are saved only on this phone. Keep a backup copy. <span lang="ml">ആഴ്ചയിൽ ഒരിക്കൽ backup എടുക്കുക.</span><br><button class="btn sec" data-export>Save backup</button>`;
+  if(!key())h=`<b>Setup needed:</b> add your free AI key to start.<br><span lang="ml">ആദ്യം Settings-ൽ നിങ്ങളുടെ AI key ചേർക്കുക.</span><br><button class="btn" data-settings>Open settings</button>`;
+  else if(Object.keys(contacts).length&&Date.now()-Math.max(cfg.lastBackup||0,cfg.firstUse||0)>7*864e5)h=`Chats are saved only on this phone. Keep a backup copy. <span lang="ml">ആഴ്ചയിൽ ഒരിക്കൽ backup എടുക്കുക.</span><br><button class="btn" data-export>Save backup</button>`;
   b.innerHTML=h;b.classList.toggle('hide',!h);
 }
 function preview(l){if(!l)return '';if(l.r==='a')return (l.sent?'Me: ':'')+(l.en||l.say||'');if(l.r==='me')return 'Me: '+l.t;return l.t||(l.img?'Screenshot':'')}
 function renderList(){
   const q=$('#q').value.trim().toLowerCase();
   const pin=`<button class="contact" data-open="${ME}"><span class="av me"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/><circle cx="19" cy="19" r="2"/></svg></span><span style="flex:1;color:inherit"><b>My Assistant</b><span>${esc(preview(asst.msgs[asst.msgs.length-1])||'Tell me about you and how you work')}</span></span></button>`;
-  if(!Object.keys(contacts).length){$('#filters').innerHTML='';$('#list').innerHTML=pin+`<div class="empty"><p style="font-size:18px;font-weight:600;margin:0 0 6px">Add your first supplier</p><p class="note" style="margin:0 0 14px">One chat per supplier. Paste their message or say what you want, and get the English message to send.</p><button class="btn" data-add>+ Add supplier</button></div>`;return}
+  if(!Object.keys(contacts).length){$('#filters').innerHTML='';$('#list').innerHTML=`<div class="empty"><p style="font-size:18px;font-weight:600;margin:0 0 6px">Add your first supplier</p><p class="note" style="margin:0 0 14px">One chat per supplier. Paste their message or say what you want, and get the English message to send.</p><button class="btn" data-add>+ Add supplier</button></div>`;return}
   const f=renderList.f||'';
-  $('#filters').innerHTML=[['','All'],...Object.entries(STAGES)].map(([k,v])=>`<button type="button" class="tone" data-filter="${k}" aria-pressed="${k===f}">${v}${k?' '+Object.values(contacts).filter(c=>c.stage===k).length:''}</button>`).join('');
-  const arr=Object.entries(contacts).filter(([,c])=>(!f||c.stage===f)&&(!q||(c.name+' '+c.company+' '+c.notes+' '+c.prices.map(p=>p.item).join(' ')).toLowerCase().includes(q))).sort((a,b)=>(b[1].updated||0)-(a[1].updated||0));
-  $('#list').innerHTML=(q?'':pin)+arr.map(([id,c])=>`<button class="contact" data-open="${esc(id)}"><span class="av">${esc((c.name||'?').trim().charAt(0).toUpperCase())}</span><span style="flex:1;color:inherit"><b>${esc(c.name)}${c.stage?`<span class="stg s-${c.stage}">${STAGES[c.stage]}</span>`:''}</b><span>${esc(preview(c.msgs[c.msgs.length-1])||c.company||'No messages yet')}</span></span></button>`).join('')||'<p class="note">No match</p>';
+  $('#filters').innerHTML=[['','All'],['active','Active'],...Object.entries(STAGES)].map(([k,v])=>`<button type="button" class="tone" data-filter="${k}" aria-pressed="${k===f}">${v}${k&&k!=='active'?' '+Object.values(contacts).filter(c=>c.stage===k).length:''}</button>`).join('');
+  const arr=Object.entries(contacts).filter(([,c])=>(!f||(f==='active'?c.stage!=='shipped':c.stage===f))&&(!q||(c.name+' '+c.company+' '+c.notes+' '+c.prices.map(p=>p.item).join(' ')).toLowerCase().includes(q))).sort((a,b)=>(b[1].updated||0)-(a[1].updated||0));
+  $('#list').innerHTML=arr.map(([id,c])=>`<button class="contact" data-open="${esc(id)}"><span class="av">${esc((c.name||'?').trim().charAt(0).toUpperCase())}</span><span style="flex:1;color:inherit"><b>${esc(c.name)}${c.stage?`<span class="stg s-${c.stage}">${STAGES[c.stage]}</span>`:''}</b><span>${esc(preview(c.msgs[c.msgs.length-1])||c.company||'No messages yet')}</span></span></button>`).join('')||'<p class="note">No match</p>';
 }
 const ACTS=[['neg','Negotiate'],['fu','Follow-up'],['pi','Check PI'],['imp','Import old chat'],['prices','Prices']];
 function openTasks(){const r=[];Object.entries(contacts).forEach(([id,c])=>c.tasks.forEach(t=>{if(!t.done)r.push({id,c,t})}));return r.sort((a,b)=>a.t.due-b.t.due)}
+function unsentList(){return Object.entries(contacts).map(([id,c])=>{const m=c.msgs[c.msgs.length-1];return m&&m.r==='a'&&m.en&&!m.sent&&Date.now()-(m.at||0)<7*864e5?{id,c}:null}).filter(Boolean)}
 function renderToday(){
-  const el=$('#today');if(!Object.keys(contacts).length){el.innerHTML='';return}
-  const lim=today0()+3*864e5,tasks=openTasks().filter(x=>x.t.due<lim);
-  const unsent=Object.entries(contacts).map(([id,c])=>{const k=c.msgs.length-1,m=c.msgs[k];return m&&m.r==='a'&&m.en&&!m.sent&&Date.now()-(m.at||0)<4*864e5?{id,c}:null}).filter(Boolean);
-  const due=tasks.filter(x=>x.t.due<today0()+864e5).length;
-  try{navigator.setAppBadge&&(due?navigator.setAppBadge(due):navigator.clearAppBadge())}catch(e){}
-  if(!tasks.length&&!unsent.length){el.innerHTML=`<div class="today"><h2>Today</h2><p class="note" style="margin:0">Nothing due. Reminders appear here when a supplier promises something.</p></div>`;return}
-  el.innerHTML=`<div class="today"><h2>Today</h2>${tasks.map(({id,c,t})=>{const late=t.due<today0();const dl=t.due<today0()+864e5?(late?'Late':'Today'):fD(t.due);
+  const el=$('#today');const tasks=openTasks(),unsent=unsentList();
+  if(!tasks.length&&!unsent.length){el.innerHTML=`<div class="today"><p class="note" style="margin:0">Nothing pending. Reminders appear here when a supplier promises something, like "sample in 5 days". <span lang="ml">Supplier എന്തെങ്കിലും തരാമെന്ന് പറഞ്ഞാൽ ഇവിടെ വരും.</span></p></div>`;return}
+  el.innerHTML=`<div class="today"><h2>Reminders</h2>${tasks.map(({id,c,t})=>{const late=t.due<today0();const dl=t.due<today0()+864e5?(late?'Late':'Today'):fD(t.due);
     return `<div class="tk"><span class="w"><b>${esc(c.name)}</b> · ${esc(t.what)}<small class="${late?'late':''}">${esc(dl)}</small></span><button class="go" data-fu="${esc(id)}" data-tid="${esc(t.id)}">Follow up</button><button data-done="${esc(id)}" data-tid="${esc(t.id)}" aria-label="Mark done">✓</button></div>`}).join('')}
-  ${unsent.map(({id,c})=>`<div class="tk"><span class="w"><b>${esc(c.name)}</b> · reply ready, not marked sent<small>Copy it to WeChat, then tap Mark as sent</small></span><button class="go" data-open="${esc(id)}">Open</button></div>`).join('')}</div>`;
+</div><div class="today"><h2>Replies not sent</h2>${unsent.map(({id,c})=>`<div class="tk"><span class="w"><b>${esc(c.name)}</b> · reply ready, not marked sent<small>Copy it to WeChat, then tap Mark as sent</small></span><button class="go" data-open="${esc(id)}">Open</button></div>`).join('')}</div>`;
 }
-function pricesSheet(only){
+function pricesSheet(only,page){
   const rows=[];Object.entries(contacts).forEach(([id,c])=>{if(only&&id!==only)return;c.prices.forEach((p,i)=>rows.push({id,c,p,i}))});
   const draw=()=>{const q=S($('#pq')&&$('#pq').value).toLowerCase();
     const g={};rows.filter(r=>!q||(r.p.item+' '+r.c.name).toLowerCase().includes(q)).forEach(r=>{const k=r.p.item.toLowerCase();(g[k]=g[k]||[]).push(r)});
     const ks=Object.keys(g).sort();
     $('#ptab').innerHTML=ks.length?`<table class="pt"><thead><tr><th>Supplier</th><th>Price</th><th>MOQ / terms</th><th>Date</th><th></th></tr></thead><tbody>${ks.map(k=>`<tr><td colspan="5" class="it">${esc(g[k][0].p.item)}</td></tr>`+g[k].sort((a,b)=>b.p.at-a.p.at).map(r=>`<tr><td>${esc(r.c.name)}</td><td class="n">${esc(r.p.cur)} ${esc(r.p.price)}${r.p.unit?'<br><small>/'+esc(r.p.unit)+'</small>':''}</td><td>${esc([r.p.moq&&'MOQ '+r.p.moq,r.p.terms].filter(Boolean).join(' · '))}</td><td>${esc(fD(r.p.at))}</td><td><button class="lnk" data-pdel="${esc(r.id)}" data-pi="${r.i}">Delete</button></td></tr>`).join('')).join('')}</tbody></table>`
       :`<p class="note">No prices yet. When a supplier gives a price in a chat, it is saved here automatically. <span lang="ml">Supplier price പറയുമ്പോൾ ഇവിടെ തനിയെ വരും.</span></p>`};
-  sheet(`<h2>${only?esc(contacts[only].name)+' prices':'Price history'}</h2>
+  (page?h=>{page.innerHTML=h}:sheet)(`<h2${page?' class="pt2"':''}>${only?esc(contacts[only].name)+' prices':'Price history'}</h2>
   <input id="pq" placeholder="Search item, e.g. LED panel" aria-label="Search prices" style="margin:8px 0">
   <div class="scroll" id="ptab"></div>
-  <div class="row" style="margin-top:14px">${only?'':`<button class="btn" type="button" id="pcmp" style="flex:1">Compare quotes with AI</button>`}<button class="btn sec" type="button" data-close style="flex:1">Close</button></div>
+  <div class="row" style="margin-top:14px">${only?'':`<button class="btn" type="button" id="pcmp" style="flex:1">Compare quotes with AI</button>`}${page?'':'<button class="btn sec" type="button" data-close style="flex:1">Close</button>'}</div>
   <div id="pres"></div>`);
   draw();$('#pq').oninput=draw;
-  $('#ptab').onclick=e=>{const b=e.target.closest('[data-pdel]');if(!b)return;const c=contacts[b.dataset.pdel];c.prices.splice(+b.dataset.pi,1);save();pricesSheet(only)};
+  $('#ptab').onclick=e=>{const b=e.target.closest('[data-pdel]');if(!b)return;const c=contacts[b.dataset.pdel];c.prices.splice(+b.dataset.pi,1);save();pricesSheet(only,page)};
   if($('#pcmp'))$('#pcmp').onclick=()=>compare(S($('#pq').value));
 }
 async function compare(q){
@@ -745,14 +829,19 @@ document.addEventListener('click',async e=>{
   if(t.id==='micbtn'){micClick();return}
   const id=route();
   if(t.dataset.open){location.hash=t.dataset.open===ME?'assistant':'chat-'+t.dataset.open;return}
-  if(t.dataset.add!==undefined||t.id==='add'){contactForm(null);return}
+  if(t.dataset.add!==undefined||t.id==='fab'){contactForm(null);return}
+  if(t.dataset.tab){location.hash=t.dataset.tab==='home'?'':t.dataset.tab;if(!location.hash)render();scrollTo(0,0);return}
+  if(t.id==='searchbtn'){location.hash='suppliers';setTimeout(()=>$('#q').focus(),60);return}
+  if(t.id==='asstbtn'){location.hash='assistant';return}
+  if(t.dataset.go){const g=t.dataset.go;
+    if(g==='profile')profileForm();else if(g==='settings')settings();else if(g==='export')exportData();else if(g==='import')$('#impfile').click();
+    else{location.hash=g;scrollTo(0,0)}return}
   if(t.dataset.close!==undefined){closeSheet();return}
-  if(t.dataset.settings!==undefined||t.id==='setbtn'){settings();return}
+  if(t.dataset.settings!==undefined){settings();return}
   if(t.dataset.export!==undefined){exportData();return}
-  if(t.id==='back'){location.hash='';return}
-  if(t.id==='pricebtn'){pricesSheet(null);return}
-  if(t.dataset.filter!==undefined){renderList.f=t.dataset.filter;renderList();return}
-  if(t.dataset.done){const c=contacts[t.dataset.done],x=c&&c.tasks.find(k=>k.id===t.dataset.tid);if(x){x.done=true;save();renderToday();toast('Done ✓')}return}
+  if(t.id==='back'){location.hash=route()===ME?'':'suppliers';return}
+  if(t.dataset.filter!==undefined){history.replaceState(null,'','#suppliers'+(t.dataset.filter?'-'+t.dataset.filter:''));render();return}
+  if(t.dataset.done){const c=contacts[t.dataset.done],x=c&&c.tasks.find(k=>k.id===t.dataset.tid);if(x){x.done=true;save();render();toast('Done ✓')}return}
   if(t.dataset.fu){const c=contacts[t.dataset.fu],x=c&&c.tasks.find(k=>k.id===t.dataset.tid);location.hash='chat-'+t.dataset.fu;setTimeout(()=>{$('#in').value='FOLLOW UP: '+(x?x.what:'');grow();send(t.dataset.fu)},60);return}
   if(t.id==='hbtn'){id&&id!==ME?contactForm(id):profileForm();return}
   if(t.dataset.rm){const r=t.dataset.rm;confirmSheet('Delete '+contacts[r].name+' and this chat?','Delete',()=>{delete contacts[r];save();location.hash=''});return}
