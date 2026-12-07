@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.ajnasconnect.supplierreply",
+  "appName": "Supplier Reply",
+  "webDir": "www",
+  "server": {
+    "url": "https://ajnasconnect.github.io/supplier-reply/",
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": { "iconColor": "#00a86b" }
+  }
+}

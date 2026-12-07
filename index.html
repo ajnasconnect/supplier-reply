@@ -273,7 +273,7 @@ function apply(c,j){
   const st=S(j.stage).toLowerCase();if(STAGES[st]&&st!==c.stage){c.stage=st;out.push('Stage: '+STAGES[st])}
   return out.join('\n');
 }
-function save(){try{localStorage.setItem(LS,JSON.stringify({me,contacts,asst}))}catch(e){toast('Phone storage full: export a backup and delete old chats',5000)}}
+function save(){scheduleReminders&&scheduleReminders();try{localStorage.setItem(LS,JSON.stringify({me,contacts,asst}))}catch(e){toast('Phone storage full: export a backup and delete old chats',5000)}}
 function saveCfg(){try{localStorage.setItem(LSC,JSON.stringify(cfg))}catch(e){}}
 function load(){
   try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){me={...me,...d.me};if(d.asst)asst={...cleanC(d.asst),name:'My Assistant'};contacts={};Object.entries(d.contacts||{}).forEach(([k,v])=>contacts[k]=cleanC(v))}}catch(e){}
@@ -494,7 +494,7 @@ function doAct(id,k){
     sheet(`<h2>Import old chat</h2><p class="note" style="margin:0" lang="ml">WeChat-ൽ messages multi-select ചെയ്ത് copy ചെയ്യുക (അല്ലെങ്കിൽ email/chat export), എന്നിട്ട് ഇവിടെ paste ചെയ്യുക. AI വായിച്ച് prices, reminders, stage എല്ലാം എടുക്കും.</p>
     <textarea id="imt" rows="10" placeholder="Paste many messages here" style="margin-top:10px"></textarea>
     <div class="row" style="margin-top:12px"><button class="btn sec" type="button" id="impaste">Paste</button><button class="btn" type="button" id="imgo" style="flex:1">Import</button><button class="btn sec" type="button" data-close>Cancel</button></div>`);
-    $('#impaste').onclick=async()=>{try{const x=await navigator.clipboard.readText();if(x)$('#imt').value=x}catch(e){toast('Long-press the box and tap Paste')}};
+    $('#impaste').onclick=async()=>{try{const x=await readClip();if(x)$('#imt').value=x}catch(e){toast('Long-press the box and tap Paste')}};
     $('#imgo').onclick=()=>{const x=$('#imt').value.trim();if(!x)return;closeSheet();f.value='IMPORTED CHAT HISTORY (old messages with this supplier, pasted in bulk):\n'+cut(x,20000);grow();send(id)};
   }
 }
@@ -670,7 +670,26 @@ async function send(id){
     toast(errText(e),6000);
   }finally{busy=null;if(route()===id){render();scrollEnd()}}
 }
+/* ---------- inside the Android app (Capacitor): native clipboard, files, notifications ---------- */
+const NAT=()=>{try{return window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()?window.Capacitor.Plugins:null}catch(e){return null}};
+async function readClip(){const P=NAT();if(P&&P.Clipboard){const r=await P.Clipboard.read();return S(r&&r.value)}return navigator.clipboard.readText()}
+let remT=null;
+function scheduleReminders(){clearTimeout(remT);remT=setTimeout(async()=>{
+  const P=NAT();if(!P||!P.LocalNotifications)return;const LN=P.LocalNotifications;
+  try{
+    let perm=await LN.checkPermissions();if(perm.display!=='granted')perm=await LN.requestPermissions();if(perm.display!=='granted')return;
+    const pend=await LN.getPending();if(pend.notifications&&pend.notifications.length)await LN.cancel({notifications:pend.notifications.map(n=>({id:n.id}))});
+    const list=[];let n=1;
+    Object.entries(contacts).forEach(([id,c])=>c.tasks.forEach(t=>{if(t.done)return;const at=new Date(dayStart(t.due));at.setHours(9,0,0,0);
+      if(+at<Date.now()+60000)return;if(list.length<60)list.push({id:n++,title:'Follow up: '+c.name,body:t.what,schedule:{at,allowWhileIdle:true},extra:{sid:id}})}));
+    if(list.length)await LN.schedule({notifications:list});
+  }catch(e){}
+},1500)}
+async function initNative(){const P=NAT();if(!P)return;document.documentElement.classList.add('native');
+  try{P.LocalNotifications&&P.LocalNotifications.addListener('localNotificationActionPerformed',a=>{const sid=a&&a.notification&&a.notification.extra&&a.notification.extra.sid;if(sid&&contacts[sid])location.hash='chat-'+sid})}catch(e){}
+  scheduleReminders()}
 async function copyText(t){
+  const P=NAT();if(P&&P.Clipboard){try{await P.Clipboard.write({string:t});return true}catch(e){}}
   try{await navigator.clipboard.writeText(t);return true}catch(e){
     try{const x=Object.assign(document.createElement('textarea'),{value:t});document.body.append(x);x.select();const ok=document.execCommand('copy');x.remove();return ok}catch(e2){return false}}
 }
@@ -822,7 +841,7 @@ function settings(){
     :`<b>${esc(PROV[v].name)} key:</b> <a href="${u}" target="_blank" rel="noopener">${esc(u.replace('https://',''))}</a> തുറന്ന് key ഉണ്ടാക്കുക. ഇതിന് account-ൽ കുറച്ച് credit (പണം) വേണം.`};
   how();
   $('#sp').onchange=()=>{const v=$('#sp').value;$('#sk').value=cfg.keys[v]||'';$('#sm').innerHTML=`<option value="">Auto (${esc(defModel(v))})</option>${cfg.model[v]?`<option selected>${esc(cfg.model[v])}</option>`:''}`;$('#sres').textContent='';how()};
-  $('#skpaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t)$('#sk').value=t.trim()}catch(e){toast('Long-press the box and tap Paste')}};
+  $('#skpaste').onclick=async()=>{try{const t=await readClip();if(t)$('#sk').value=t.trim()}catch(e){toast('Long-press the box and tap Paste')}};
   $('#sq').onchange=()=>{cfg.speed=$('#sq').value;saveCfg();const v=$('#sp').value,o=$('#sm').options[0];if(o)o.textContent='Auto ('+defModel(v)+')'};
   $('#sv').onchange=()=>{cfg.voice=$('#sv').value;saveCfg()};
   $('#svm').onchange=()=>{cfg.voiceMode=$('#svm').value;saveCfg()};
@@ -852,6 +871,8 @@ async function exportData(){
   const data=JSON.stringify({app:'supplier-reply',version:1,saved:Date.now(),me,contacts,asst},null,1);
   const name='supplier-reply-backup-'+new Date().toLocaleDateString('en-CA')+'.json';
   const file=new File([data],name,{type:'application/json'});
+  const P=NAT();
+  if(P&&P.Filesystem&&P.Share){try{const w=await P.Filesystem.writeFile({path:name,data,directory:'CACHE',encoding:'utf8'});await P.Share.share({title:name,files:[w.uri],dialogTitle:'Save backup to Drive or WhatsApp'});done()}catch(e){if(!/cancel/i.test(e&&e.message||''))toast('Backup failed: '+(e&&e.message||e))}return}
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(file),download:name});document.body.append(a);a.click();a.remove();done();
   function done(){cfg.lastBackup=Date.now();saveCfg();banner();toast('Backup saved: '+name,4000)}
@@ -894,7 +915,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='sumbtn'){summary(id);return}
   if(t.id==='send'){send(id);return}
   if(t.id==='attach'){doAct.pi=null;$('#file').click();return}
-  if(t.id==='pastebtn'){try{const x=await navigator.clipboard.readText();if(x){const f=$('#in');f.value=f.value.trim()?f.value+'\n'+x:x;grow();f.focus()}else toast('Nothing copied yet')}catch(err){toast('Long-press the box and tap Paste');$('#in').focus()}return}
+  if(t.id==='pastebtn'){try{const x=await readClip();if(x){const f=$('#in');f.value=f.value.trim()?f.value+'\n'+x:x;grow();f.focus()}else toast('Nothing copied yet')}catch(err){toast('Long-press the box and tap Paste');$('#in').focus()}return}
   if(t.dataset.act){doAct(id,t.dataset.act);return}
   if(t.dataset.tone){c.tone=t.dataset.tone;save();document.querySelectorAll('#tones .tone').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
   if(t.dataset.cp||t.dataset.cps){const m=c.msgs[+(t.dataset.cp||t.dataset.cps)];const ok=await copyText(t.dataset.cp?(m.en||m.t):m.short);toast(ok?'Copied. Now paste it in WeChat':'Copy failed: long-press the text to copy');return}
@@ -910,7 +931,7 @@ $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()});
 addEventListener('hashchange',()=>{render();if(route())scrollEnd()});
 addEventListener('storage',e=>{if(e.key===LS&&!busy){load();render()}});
 $('#attach').innerHTML=ICON.img;$('#pastebtn').innerHTML=ICON.paste;$('#micbtn').innerHTML=ICON.mic;$('#send').innerHTML=ICON.send;
-load();if(!cfg.firstUse){cfg.firstUse=Date.now();saveCfg()}render();if(route())scrollEnd();takeShare();
+initNative();load();if(!cfg.firstUse){cfg.firstUse=Date.now();saveCfg()}render();if(route())scrollEnd();takeShare();
 if(!key()&&!route())setTimeout(settings,300);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
