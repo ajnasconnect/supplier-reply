@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#00a86b">
 <title>Supplier Reply</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -173,6 +173,13 @@ table.pt{width:100%;border-collapse:collapse;font-size:14px}
 .hav svg{width:22px;height:22px}
 .a .li{display:block;padding-left:1.4em;text-indent:-1.4em;margin:4px 0}
 .a p{line-height:1.65}
+header{padding-top:calc(8px + env(safe-area-inset-top))}
+.native header{padding-top:calc(8px + max(env(safe-area-inset-top),34px))}
+.native .tabbar{padding-bottom:calc(6px + max(env(safe-area-inset-bottom),16px))}
+.native .composer{padding-bottom:calc(10px + max(env(safe-area-inset-bottom),16px))}
+.native .fab{bottom:calc(94px + max(env(safe-area-inset-bottom),16px))}
+.native .sheet{padding-bottom:calc(24px + max(env(safe-area-inset-bottom),16px))}
+.native main{padding-bottom:140px}
 </style>
 </head>
 <body>
@@ -530,7 +537,7 @@ async function takeShare(){
   $('#sheet').onclick=async e=>{const b=e.target.closest('[data-share]');if(!b)return;e.stopPropagation();const sid=b.dataset.share;closeSheet();$('#sheet').onclick=null;
     const put=async()=>{const f=$('#in');f.value=text;grow();if(file)setShot(await shrink(file))};
     if(sid==='new'){contactForm(null);takeShare.pending=put;return}
-    location.hash=sid===ME?'assistant':'chat-'+sid;setTimeout(put,50)};
+    nav(sid===ME?'assistant':'chat-'+sid);setTimeout(put,50)};
 }
 function md(t){
   // tiny formatter for the AI's explanation: **bold**, *italics*, numbered and dash lines
@@ -740,7 +747,7 @@ function scheduleReminders(){clearTimeout(remT);remT=setTimeout(async()=>{
   }catch(e){}
 },1500)}
 async function initNative(){const P=NAT();if(!P)return;document.documentElement.classList.add('native');
-  try{P.LocalNotifications&&P.LocalNotifications.addListener('localNotificationActionPerformed',a=>{const sid=a&&a.notification&&a.notification.extra&&a.notification.extra.sid;if(sid&&contacts[sid])location.hash='chat-'+sid})}catch(e){}
+  try{P.LocalNotifications&&P.LocalNotifications.addListener('localNotificationActionPerformed',a=>{const sid=a&&a.notification&&a.notification.extra&&a.notification.extra.sid;if(sid&&contacts[sid])nav('chat-'+sid)})}catch(e){}
   scheduleReminders()}
 async function copyText(t){
   const P=NAT();if(P&&P.Clipboard){try{await P.Clipboard.write({string:t});return true}catch(e){}}
@@ -841,8 +848,25 @@ async function summary(id){
 }
 
 /* ---------- sheets ---------- */
-function sheet(html){$('#sheet').innerHTML=html;$('#ov').classList.add('on')}
-function closeSheet(){$('#ov').classList.remove('on')}
+/* ---------- navigation that works with the phone's back button ----------
+   every screen change is a history entry; an open sheet is one too, so Back closes it first */
+let pend=null;
+const depth=()=>(history.state&&history.state.d)||0;
+async function nav(h,replace){
+  if(pend)await pend;
+  h=String(h||'').replace(/^#/,'');const url=location.pathname+location.search+(h?'#'+h:'');
+  const cur=view(),tab=!h||TABS.includes(h.split('-')[0]);
+  // switching between tabs does not pile up history: Back from a tab goes to Chats, then exits
+  if(replace||(tab&&cur!=='suppliers'&&cur!=='chat'&&h))history.replaceState({d:depth()},'',url);
+  else if((!h||h==='suppliers')&&depth()>0&&cur!=='chat'||!h&&depth()>0){history.back();return}
+  else history.pushState({d:depth()+1},'',url);
+  render();if(route())scrollEnd();else scrollTo(0,0);
+}
+function goBack(){if(depth()>0)history.back();else nav('',true)}
+function sheet(html){$('#sheet').innerHTML=html;if(!$('#ov').classList.contains('on')){$('#ov').classList.add('on');history.pushState({d:depth()+1,sheet:1},'',location.href)}}
+function closeSheet(){$('#ov').classList.remove('on');
+  if(history.state&&history.state.sheet&&!pend){pend=new Promise(r=>{const f=()=>{removeEventListener('popstate',f);pend=null;r()};addEventListener('popstate',f)});history.back()}}
+addEventListener('popstate',()=>{if(!(history.state&&history.state.sheet))$('#ov').classList.remove('on');if(!pend){render();if(route())scrollEnd()}});
 function contactForm(id){
   const c=id?contacts[id]:{name:'',company:'',notes:''};
   sheet(`<h2>${id?'Supplier info':'New supplier'}</h2>
@@ -856,7 +880,7 @@ function contactForm(id){
   $('#cf').onsubmit=e=>{e.preventDefault();const n=$('#cn').value.trim();if(!n)return;
     const nid=id||('c'+Date.now().toString(36));const o=contacts[nid]||{msgs:[],tone:'polite'};
     contacts[nid]=cleanC({...o,name:n,company:$('#cc').value.trim(),notes:$('#cno').value.trim(),stage:$('#cst').value,updated:Date.now()});
-    save();closeSheet();if(id)render();else{location.hash='chat-'+nid;if(takeShare.pending){const p=takeShare.pending;takeShare.pending=null;setTimeout(p,80)}}};
+    save();closeSheet();if(id)render();else{nav('chat-'+nid);if(takeShare.pending){const p=takeShare.pending;takeShare.pending=null;setTimeout(p,80)}}};
 }
 function profileForm(){
   sheet(`<h2>My profile</h2><p class="note" style="margin:0">The AI uses this to write better messages.</p>
@@ -917,7 +941,7 @@ function settings(){
 }
 function confirmSheet(text,yes,fn){
   sheet(`<h2 style="font-size:19px">${esc(text)}</h2><div class="row" style="margin-top:16px"><button class="btn" id="yes" style="flex:1">${esc(yes)}</button><button class="btn sec" data-close>Cancel</button></div>`);
-  $('#yes').onclick=()=>{fn();closeSheet()};
+  $('#yes').onclick=()=>{closeSheet();fn()};
 }
 
 /* ---------- backup ---------- */
@@ -935,7 +959,7 @@ async function importData(f){
   try{const d=JSON.parse(await f.text());if(!d||d.app!=='supplier-reply'||!d.contacts)throw 0;
     const n=Object.keys(d.contacts).length;
     confirmSheet(`Restore ${n} suppliers from this backup? Suppliers with the same name are replaced by the backup.`,'Restore',()=>{
-      Object.entries(d.contacts).forEach(([k,v])=>contacts[k]=cleanC(v));if(d.me)me={...me,...d.me};if(d.asst)asst={...cleanC(d.asst),name:'My Assistant'};save();location.hash='';render();toast('Restored')});
+      Object.entries(d.contacts).forEach(([k,v])=>contacts[k]=cleanC(v));if(d.me)me={...me,...d.me};if(d.asst)asst={...cleanC(d.asst),name:'My Assistant'};save();nav('');render();toast('Restored')});
   }catch(e){toast('This is not a Supplier Reply backup file')}
 }
 
@@ -944,23 +968,23 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.id==='micbtn'){micClick();return}
   const id=route();
-  if(t.dataset.open){location.hash=t.dataset.open===ME?'assistant':'chat-'+t.dataset.open;return}
+  if(t.dataset.open){nav(t.dataset.open===ME?'assistant':'chat-'+t.dataset.open);return}
   if(t.dataset.add!==undefined||t.id==='fab'){contactForm(null);return}
-  if(t.dataset.tab){location.hash=t.dataset.tab==='home'?'':t.dataset.tab;if(!location.hash)render();scrollTo(0,0);return}
-  if(t.id==='searchbtn'){location.hash='suppliers';setTimeout(()=>$('#q').focus(),60);return}
-  if(t.id==='asstbtn'){location.hash='assistant';return}
+  if(t.dataset.tab){nav(t.dataset.tab==='home'?'':t.dataset.tab);if(!location.hash)render();scrollTo(0,0);return}
+  if(t.id==='searchbtn'){nav('suppliers');setTimeout(()=>$('#q').focus(),60);return}
+  if(t.id==='asstbtn'){nav('assistant');return}
   if(t.dataset.go){const g=t.dataset.go;
     if(g==='profile')profileForm();else if(g==='settings')settings();else if(g==='export')exportData();else if(g==='import')$('#impfile').click();
-    else{location.hash=g;scrollTo(0,0)}return}
+    else{nav(g);scrollTo(0,0)}return}
   if(t.dataset.close!==undefined){closeSheet();return}
   if(t.dataset.settings!==undefined){settings();return}
   if(t.dataset.export!==undefined){exportData();return}
-  if(t.id==='back'){location.hash='';return}
+  if(t.id==='back'){goBack();return}
   if(t.dataset.filter!==undefined){history.replaceState(null,'','#suppliers'+(t.dataset.filter?'-'+t.dataset.filter:''));render();return}
   if(t.dataset.done){const c=contacts[t.dataset.done],x=c&&c.tasks.find(k=>k.id===t.dataset.tid);if(x){x.done=true;save();render();toast('Done ✓')}return}
-  if(t.dataset.fu){const c=contacts[t.dataset.fu],x=c&&c.tasks.find(k=>k.id===t.dataset.tid);location.hash='chat-'+t.dataset.fu;setTimeout(()=>{$('#in').value='FOLLOW UP: '+(x?x.what:'');grow();send(t.dataset.fu)},60);return}
+  if(t.dataset.fu){const c=contacts[t.dataset.fu],x=c&&c.tasks.find(k=>k.id===t.dataset.tid);nav('chat-'+t.dataset.fu);setTimeout(()=>{$('#in').value='FOLLOW UP: '+(x?x.what:'');grow();send(t.dataset.fu)},60);return}
   if(t.id==='hbtn'){id&&id!==ME?contactForm(id):profileForm();return}
-  if(t.dataset.rm){const r=t.dataset.rm;confirmSheet('Delete '+contacts[r].name+' and this chat?','Delete',()=>{delete contacts[r];save();location.hash=''});return}
+  if(t.dataset.rm){const r=t.dataset.rm;confirmSheet('Delete '+contacts[r].name+' and this chat?','Delete',()=>{delete contacts[r];save();nav('')});return}
   if(t.dataset.clear){const r=t.dataset.clear;confirmSheet('Clear all messages in this chat?','Clear',()=>{C(r).msgs=[];save();render()});return}
   if(t.dataset.savenote){const c=contacts[t.dataset.savenote];if(c&&summary.last){c.notes=(c.notes?c.notes+'\n\n':'')+'Summary '+fD(Date.now())+':\n'+summary.last;c.notes=c.notes.slice(-4000);save();closeSheet();toast('Saved to supplier notes')}return}
   if(t.id==='noshot'){setShot(null);return}
@@ -986,7 +1010,8 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];const p
   const id=route();if(pi&&id===pi){const x=$('#in');x.value='CHECK PI: check this invoice / PI against what we agreed'+(x.value.trim()?'. '+x.value.trim():'');grow();send(id)}});
 $('#impfile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importData(f)});
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()});
-addEventListener('hashchange',()=>{render();if(route())scrollEnd()});
+addEventListener('hashchange',()=>{if(!history.state)history.replaceState({d:depth()},'',location.href);render();if(route())scrollEnd()});
+if(!history.state)history.replaceState({d:0},'',location.href);
 addEventListener('storage',e=>{if(e.key===LS&&!busy){load();render()}});
 $('#attach').innerHTML=ICON.img;$('#pastebtn').innerHTML=ICON.paste;$('#micbtn').innerHTML=ICON.mic;$('#send').innerHTML=ICON.send;
 initNative();load();recall();if(!cfg.firstUse){cfg.firstUse=Date.now();saveCfg()}render();if(route())scrollEnd();takeShare();
