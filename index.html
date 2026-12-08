@@ -251,7 +251,7 @@ function toast(t,ms){const e=$('#toast');e.textContent=t;e.style.display='block'
 /* ---------- storage (on this phone only) ---------- */
 function cleanMsg(m){m=m||{};const r=['u','a','them','me'].includes(m.r)?m.r:'them';const o={r};
   ['t','ml','say','en','short','notes','sup','tone','saved'].forEach(k=>{if(m[k])o[k]=String(m[k])});
-  if(m.img)o.img=true;if(m.sent)o.sent=true;if(m.ask)o.ask=true;if(+m.at)o.at=+m.at;if(+m.sentAt)o.sentAt=+m.sentAt;return o}
+  if(m.img)o.img=true;if(m.sent)o.sent=true;if(m.ask)o.ask=true;if(m.closing)o.closing=String(m.closing);if(Array.isArray(m.opts))o.opts=m.opts.map(x=>({when:String(x&&x.when||''),en:String(x&&x.en||''),sent:!!(x&&x.sent)})).filter(x=>x.en);if(+m.at)o.at=+m.at;if(+m.sentAt)o.sentAt=+m.sentAt;return o}
 const STAGES={inquiry:'Inquiry',sample:'Sample',po:'PO',production:'Production',shipped:'Shipped'};
 function cleanP(x){x=x||{};return{item:S(x.item),price:S(x.price),cur:S(x.cur||x.currency),unit:S(x.unit),moq:S(x.moq),terms:S(x.terms),at:+x.at||Date.now()}}
 function cleanT(x){x=x||{};return{id:S(x.id)||('t'+Math.random().toString(36).slice(2,8)),what:S(x.what),due:+x.due||Date.now(),done:!!x.done,at:+x.at||Date.now()}}
@@ -542,7 +542,7 @@ function item(m,i,c){
   if(m.r==='u')return `<div class="u">${m.img?'<span class="lbl">Image sent</span>':''}${esc(m.t.length>900?m.t.slice(0,900)+'… ('+(m.t.length-900)+' more characters)':m.t)}${m.sup?`<span class="sup"><b>In the screenshot:</b> ${esc(m.sup)}</span>`:''}<span class="meta" style="display:block;text-align:end">${tm} ${del}</span></div>`;
   if(m.r==='them')return `<div class="u"><span class="lbl">${esc(c.name)} said</span>${esc(m.t)}${m.ml?`<span class="sup">${esc(m.ml)}</span>`:''}<span class="meta" style="display:block;text-align:end">${tm} ${del}</span></div>`;
   if(m.r==='me')return `<div class="a"><div class="q sent">${esc(m.t)}</div><div class="meta">Sent ${tm} · ${del}</div></div>`;
-  return `<div class="a">${m.say?`<p>${md(m.say)}</p>`:''}${m.ask&&!m.en&&i===c.msgs.length-1?`<div class="qa"><button class="btn sec" data-quick="Ezhuthiko, reply ready aakku">✍ Reply ezhuthu</button></div>`:''}${m.en?`<div class="q${m.sent?' sent':''}">${esc(m.en)}</div><div class="qa"><button class="btn" data-cp="${i}">Copy</button><button class="btn sec${m.sent?' done':''}" data-sent="${i}">${m.sent?'Sent ✓':'Mark as sent'}</button><span class="meta">${TONES[m.tone]?TONES[m.tone][0]:''}</span></div>${m.ml?`<p class="mean">${esc(m.ml)}</p>`:''}${m.short?`<div class="short"><span><b>Shorter:</b> ${esc(m.short)}</span><button data-cps="${i}">Copy</button></div>`:''}`:''}${m.notes?`<p>${esc(m.notes)}</p>`:''}${m.saved?`<span class="saved">✓ Saved · ${esc(m.saved)}</span>`:''}<div class="meta">${tm}${m.sent&&m.sentAt?' · sent '+fT(m.sentAt):''} · ${del}</div></div>`;
+  return `<div class="a">${m.say?`<p>${md(m.say)}</p>`:''}${(m.opts||[]).map((o,k)=>`<p><b>${k+1}. ${esc(o.when)}:</b></p><div class="q${o.sent?' sent':''}">${esc(o.en)}</div><div class="qa"><button class="btn" data-cpo="${i}:${k}">Copy</button><button class="btn sec${o.sent?' done':''}" data-sento="${i}:${k}">${o.sent?'Sent ✓':'Mark as sent'}</button></div>`).join('')}${m.closing?`<p>${md(m.closing)}</p>`:''}${m.ask&&!m.en&&!(m.opts&&m.opts.length)&&i===c.msgs.length-1?`<div class="qa"><button class="btn sec" data-quick="Ezhuthiko, reply ready aakku">✍ Reply ezhuthu</button></div>`:''}${m.en?`<div class="q${m.sent?' sent':''}">${esc(m.en)}</div><div class="qa"><button class="btn" data-cp="${i}">Copy</button><button class="btn sec${m.sent?' done':''}" data-sent="${i}">${m.sent?'Sent ✓':'Mark as sent'}</button><span class="meta">${TONES[m.tone]?TONES[m.tone][0]:''}</span></div>${m.ml?`<p class="mean">${esc(m.ml)}</p>`:''}${m.short?`<div class="short"><span><b>Shorter:</b> ${esc(m.short)}</span><button data-cps="${i}">Copy</button></div>`:''}`:''}${m.notes?`<p>${esc(m.notes)}</p>`:''}${m.saved?`<span class="saved">✓ Saved · ${esc(m.saved)}</span>`:''}<div class="meta">${tm}${m.sent&&m.sentAt?' · sent '+fT(m.sentAt):''} · ${del}</div></div>`;
 }
 function renderChat(id){
   const c=C(id);let lastD='';
@@ -562,7 +562,7 @@ function line(m){const d=m.at?'['+fD(m.at)+' '+fT(m.at)+'] ':'';
   if(m.r==='u')return d+'USER: '+cut(m.t,1200)+(m.img?' [attached a screenshot]':'')+(m.sup?'\n(supplier text in that screenshot: '+cut(m.sup,800)+')':'');
   if(m.r==='them')return d+'SUPPLIER MESSAGE: '+cut(m.t,1200);
   if(m.r==='me')return d+'MESSAGE SENT TO SUPPLIER: '+cut(m.t,1000);
-  return d+'ASSISTANT: '+cut(m.say,400)+(m.en?'\nDRAFT FOR SUPPLIER '+(m.sent?'(USER SENT THIS)':'(not marked as sent)')+': '+cut(m.en,1000):'')}
+  return d+'ASSISTANT: '+cut(m.say,400)+((m.opts||[]).length?'\nREPLY OPTIONS OFFERED: '+m.opts.map((o,k)=>(k+1)+') '+cut(o.when,80)+': '+cut(o.en,300)+(o.sent?' (USER SENT THIS)':'')).join(' | '):'')+(m.en?'\nDRAFT FOR SUPPLIER '+(m.sent?'(USER SENT THIS)':'(not marked as sent)')+': '+cut(m.en,1000):'')}
 function hist(c,n){const all=c.msgs,part=all.slice(-n);return (all.length>n?`(${all.length-n} older messages not shown; see supplier notes)\n\n`:'')+(part.map(line).join('\n\n')||'(nothing yet)')}
 function learn(add,rm){
   let lines=S(me.memory).split('\n').map(S).filter(Boolean);
@@ -624,6 +624,7 @@ TONE for the English message: ${TONES[toneOf(c)][0]}: ${TONES[toneOf(c)][1]}
 
 Work out what the user gave: a pasted supplier message, an instruction about what to tell the supplier, a request to change the last draft, a question, or a mix. Pasted supplier text is usually English or Chinese written to the buyer.
 - Supplier message, screenshot, or a question like "what are they saying": explain it like a helpful colleague (see HOW TO EXPLAIN). If the user already said what to reply, or the right reply is obvious and needs no facts from the user, also draft it. If the reply depends on something only the user knows (how many pieces actually arrived, the price they accept, a date), do NOT guess: leave "message" empty and end "say" with one clear question asking for that, and offer to write the reply.
+- The user asks for a reply ("reply kodukkanam", "enthu parayanam") but a needed fact is still unknown: do not just ask again. Give 2 or 3 ready replies in "options", one for each likely situation, each with a short bold-free Malayalam "when" saying when to use it (e.g. "എല്ലാ ബോക്സുകളും പരിശോധിച്ചിട്ടും കേബിളുകൾ ലഭിച്ചില്ലെങ്കിൽ", "എണ്ണം കുറവുണ്ടെങ്കിൽ", "വീണ്ടും പരിശോധിക്കാം എന്ന് പറയാൻ"). Then leave "message" empty, keep "say" to one intro line (e.g. "നിങ്ങളുടെ സാഹചര്യം അനുസരിച്ച് താഴെയുള്ള ഒരു മറുപടി copy ചെയ്ത് അയക്കാം:"), and put one closing line in "closing" asking for the exact detail (in **bold**) so you can tailor it.
 - Instruction, or the answer to your question: write that message to the supplier.
 - Anything else (a question about this supplier, the deal, a word, what to do next): answer it freely; "message" can be "".
 
@@ -654,6 +655,8 @@ Answer with ONLY a JSON object, no other text:
 "meaning": "what the English message says, in Malayalam, or \\"\\"",
 "short": "a shorter version of the message, or \\"\\"",
 "notes": "optional next steps or open items in Malayalam, as short lines starting with \\"- \\", or \\"\\" (do not repeat what is in say)",
+"options": [only when giving situation-based replies: {"when": "Malayalam: when to use this reply", "message": "the English message"}; otherwise empty list],
+"closing": "one closing line in Malayalam after the options, or \\"\\"",
 "ask": true if "say" ends with a question you need answered before writing the reply, otherwise false,
 "supplier_text": "if a screenshot is attached: the newest supplier message(s) in it, in English (translate Chinese); otherwise \\"\\"",
 "prices": [list of NEW prices the supplier quoted (or the user confirmed as agreed) in the new input or screenshot: {"item": "short product name/model", "price": "number as text", "cur": "USD/RMB/OMR", "unit": "pc/set/carton...", "moq": "", "terms": "FOB/CIF/EXW, payment, lead time if given"}; empty list if none],
@@ -714,7 +717,7 @@ async function send(id){
     const j=parse(await ask(buildPrompt(c,h,txt,!!img),{img,json:true,onText:typer(id)}));
     if(img&&S(j.supplier_text))um.sup=S(j.supplier_text);
     const saved=apply(c,j);
-    c.msgs.push({r:'a',say:S(j.say),en:S(j.message),ml:S(j.meaning),short:S(j.short),notes:S(j.notes),saved,ask:!!j.ask,tone:toneOf(c),at:Date.now()});trim(c);c.updated=Date.now();save();
+    c.msgs.push({r:'a',say:S(j.say),en:S(j.message),ml:S(j.meaning),short:S(j.short),notes:S(j.notes),saved,ask:!!j.ask,opts:(Array.isArray(j.options)?j.options:[]).map(x=>({when:S(x&&x.when),en:S(x&&x.message)})).filter(x=>x.en).slice(0,4),closing:S(j.closing),tone:toneOf(c),at:Date.now()});trim(c);c.updated=Date.now();save();
   }catch(e){
     const k=c.msgs.indexOf(um);if(k>=0)c.msgs.splice(k,1);save();
     if(route()===id&&!$('#in').value){$('#in').value=txt;grow();if(img&&!shot)setShot(img)}
@@ -967,6 +970,9 @@ document.addEventListener('click',async e=>{
   if(t.id==='send'){send(id);return}
   if(t.id==='attach'){doAct.pi=null;$('#file').click();return}
   if(t.id==='pastebtn'){try{const x=await readClip();if(x){const f=$('#in');f.value=f.value.trim()?f.value+'\n'+x:x;grow();f.focus()}else toast('Nothing copied yet')}catch(err){toast('Long-press the box and tap Paste');$('#in').focus()}return}
+  if(t.dataset.cpo||t.dataset.sento){const [a,b]=(t.dataset.cpo||t.dataset.sento).split(':').map(Number);const o=c.msgs[a]&&c.msgs[a].opts&&c.msgs[a].opts[b];if(!o)return;
+    if(t.dataset.cpo){const ok=await copyText(o.en);toast(ok?'Copied. Now paste it in WeChat':'Copy failed: long-press the text to copy')}
+    else{o.sent=!o.sent;c.updated=Date.now();save();renderChat(id)}return}
   if(t.dataset.quick){$('#in').value=t.dataset.quick;grow();send(id);return}
   if(t.dataset.act){doAct(id,t.dataset.act);return}
   if(t.dataset.tone){c.tone=t.dataset.tone;save();document.querySelectorAll('#tones .tone').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
