@@ -1045,7 +1045,7 @@ document.addEventListener('click',async e=>{
   if(!id)return;
   const c=C(id);
   if(t.id==='sumbtn'){summary(id);return}
-  if(t.id==='send'){send(id);return}
+  if(t.id==='send'){send(id);setTimeout(()=>{const a=document.activeElement;if(a&&a.blur)a.blur()},50);return}
   if(t.id==='attach'){doAct.pi=null;$('#file').click();return}
   if(t.id==='pastebtn'){try{const x=await readClip();if(x){const f=$('#in');f.value=f.value.trim()?f.value+'\n'+x:x;grow();f.focus()}else toast('Nothing copied yet')}catch(err){toast('Long-press the box and tap Paste');$('#in').focus()}return}
   if(t.dataset.cpo||t.dataset.sento){const [a,b]=(t.dataset.cpo||t.dataset.sento).split(':').map(Number);const o=c.msgs[a]&&c.msgs[a].opts&&c.msgs[a].opts[b];if(!o)return;
@@ -1067,6 +1067,8 @@ $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()});
 addEventListener('hashchange',()=>{if(!history.state)history.replaceState({d:depth()},'',location.href);render();if(route())scrollEnd()});
 if(!history.state)history.replaceState({d:0},'',location.href);
 addEventListener('storage',e=>{if(e.key===LS&&!busy){load();render()}});
+// keep the keyboard and the box in place while a button is pressed, so the tap is not lost
+document.querySelectorAll('.composer .ib').forEach(b=>b.addEventListener('pointerdown',e=>{const a=document.activeElement;if(a&&a.id==='in')e.preventDefault()}));
 $('#attach').innerHTML=ICON.img;$('#pastebtn').innerHTML=ICON.paste;$('#micbtn').innerHTML=ICON.mic;$('#send').innerHTML=ICON.send;
 initKeyboard();initNative();load();recall();if(!cfg.firstUse){cfg.firstUse=Date.now();saveCfg()}render();if(route())scrollEnd();takeShare();
 if(!key()&&!route())setTimeout(settings,300);
