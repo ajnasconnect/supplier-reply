@@ -291,7 +291,7 @@ const cleanKey=k=>String(k||'').replace(/[\s\u200b-\u200d\ufeff"'`]/g,'');
 const key=()=>cleanKey(cfg.keys[cfg.provider]);
 const fast=()=>cfg.speed!=='best';
 const defModel=p=>fast()&&!badFast[p]?PROV[p].fast:PROV[p].def;
-const badFast={};       // set when the fast model is not available on this key
+const badFast={};       // set when the fast model is not available on this key (kept in cfg.learn)
 const model=()=>S(cfg.model[cfg.provider])||defModel(cfg.provider);
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 class AIErr extends Error{constructor(msg,code){super(msg);this.code=code}}
@@ -317,6 +317,8 @@ async function call(url,opt,stream){
   return {text:full,last};
 }
 const gemLevel={},oaEffort={};
+function remember(){cfg.learn={badFast,gemLevel,oaEffort};saveCfg()}
+function recall(){const l=cfg.learn||{};Object.assign(badFast,l.badFast||{});Object.assign(gemLevel,l.gemLevel||{});Object.assign(oaEffort,l.oaEffort||{})}
 async function ask(prompt,{img=null,json=false,onText=null}={}){
   const st=onText&&window.ReadableStream&&window.TextDecoder;
   const k=key();if(!k)throw new AIErr('No API key','nokey');
@@ -330,11 +332,11 @@ async function ask(prompt,{img=null,json=false,onText=null}={}){
     for(const lv of levels.slice(Math.max(0,(m in gemLevel?levels.indexOf(gemLevel[m]):0)))){
       const gc=json?{responseMimeType:'application/json'}:{};if(lv)gc.thinkingConfig={thinkingLevel:lv};
       const gp=o=>{const c=o.candidates&&o.candidates[0];return c&&c.content?(c.content.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join(''):''};
-      try{j=await call(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:${st?'streamGenerateContent?alt=sse':'generateContent'}`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:gc})},st?{pick:gp,on:onText}:null);gemLevel[m]=lv;break}
+      try{j=await call(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:${st?'streamGenerateContent?alt=sse':'generateContent'}`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:gc})},st?{pick:gp,on:onText}:null);if(gemLevel[m]!==lv){gemLevel[m]=lv;remember()}break}
       catch(e){last=e;if(!/think/i.test(e.message||''))break}
     }
     if(!j){
-      if(last&&last.code==='model'&&!S(cfg.model.gemini)&&m===PROV.gemini.fast){badFast.gemini=1;return ask(prompt,{img,json,onText})}
+      if(last&&last.code==='model'&&!S(cfg.model.gemini)&&m===PROV.gemini.fast){badFast.gemini=1;remember();return ask(prompt,{img,json,onText})}
       throw last;
     }
     if(st){if(!j.text){const l=j.last,c=l&&l.candidates&&l.candidates[0];throw new AIErr((l&&l.promptFeedback&&l.promptFeedback.blockReason)||(c&&c.finishReason)||'Empty answer','other')}return j.text}
@@ -355,8 +357,8 @@ async function ask(prompt,{img=null,json=false,onText=null}={}){
   const go=()=>call('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify(body)},st?{pick:o=>o.choices&&o.choices[0]&&o.choices[0].delta&&o.choices[0].delta.content||'',on:onText}:null);
   let j;
   try{j=await go()}catch(e){
-    if(body.reasoning_effort&&/reasoning/i.test(e.message||'')){oaEffort[m]=false;delete body.reasoning_effort;j=await go()}
-    else if(e.code==='model'&&!S(cfg.model.openai)&&m===PROV.openai.fast){badFast.openai=1;return ask(prompt,{img,json,onText})}
+    if(body.reasoning_effort&&/reasoning/i.test(e.message||'')){oaEffort[m]=false;remember();delete body.reasoning_effort;j=await go()}
+    else if(e.code==='model'&&!S(cfg.model.openai)&&m===PROV.openai.fast){badFast.openai=1;remember();return ask(prompt,{img,json,onText})}
     else throw e}
   const t=st?j.text:j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
   if(!t)throw new AIErr('Empty answer','other');return t;
@@ -963,7 +965,7 @@ $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()});
 addEventListener('hashchange',()=>{render();if(route())scrollEnd()});
 addEventListener('storage',e=>{if(e.key===LS&&!busy){load();render()}});
 $('#attach').innerHTML=ICON.img;$('#pastebtn').innerHTML=ICON.paste;$('#micbtn').innerHTML=ICON.mic;$('#send').innerHTML=ICON.send;
-initNative();load();if(!cfg.firstUse){cfg.firstUse=Date.now();saveCfg()}render();if(route())scrollEnd();takeShare();
+initNative();load();recall();if(!cfg.firstUse){cfg.firstUse=Date.now();saveCfg()}render();if(route())scrollEnd();takeShare();
 if(!key()&&!route())setTimeout(settings,300);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
