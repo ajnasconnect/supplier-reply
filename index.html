@@ -746,7 +746,16 @@ function scheduleReminders(){clearTimeout(remT);remT=setTimeout(async()=>{
     if(list.length)await LN.schedule({notifications:list});
   }catch(e){}
 },1500)}
-async function initNative(){const P=NAT();if(!P)return;document.documentElement.classList.add('native');
+async function initNative(){const P=NAT();if(!P)return;
+  // only pad for the status bar when the app really draws underneath it
+  const under=()=>screen.height-innerHeight<20;document.documentElement.classList.toggle('native',under());
+  addEventListener('resize',()=>document.documentElement.classList.toggle('native',under()));
+  try{if(P.StatusBar){P.StatusBar.setOverlaysWebView({overlay:false}).catch(()=>{});P.StatusBar.setBackgroundColor({color:'#00a86b'}).catch(()=>{});P.StatusBar.setStyle({style:'DARK'}).catch(()=>{})}}catch(e){}
+  try{P.App&&P.App.addListener('backButton',()=>{
+    if($('#ov').classList.contains('on')){closeSheet();return}
+    if(recording()){stopMic();return}
+    if(depth()>0||route()||view()!=='suppliers'){goBack();return}
+    P.App.exitApp()})}catch(e){}
   try{P.LocalNotifications&&P.LocalNotifications.addListener('localNotificationActionPerformed',a=>{const sid=a&&a.notification&&a.notification.extra&&a.notification.extra.sid;if(sid&&contacts[sid])nav('chat-'+sid)})}catch(e){}
   scheduleReminders()}
 async function copyText(t){
@@ -863,6 +872,7 @@ async function nav(h,replace){
   render();if(route())scrollEnd();else scrollTo(0,0);
 }
 function goBack(){if(depth()>0)history.back();else nav('',true)}
+/* depth/goBack used by the Android back button too */
 function sheet(html){$('#sheet').innerHTML=html;if(!$('#ov').classList.contains('on')){$('#ov').classList.add('on');history.pushState({d:depth()+1,sheet:1},'',location.href)}}
 function closeSheet(){$('#ov').classList.remove('on');
   if(history.state&&history.state.sheet&&!pend){pend=new Promise(r=>{const f=()=>{removeEventListener('popstate',f);pend=null;r()};addEventListener('popstate',f)});history.back()}}

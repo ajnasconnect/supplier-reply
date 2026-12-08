@@ -7,6 +7,16 @@
     "androidScheme": "https"
   },
   "plugins": {
-    "LocalNotifications": { "iconColor": "#00a86b" }
+    "LocalNotifications": {
+      "iconColor": "#00a86b"
+    },
+    "StatusBar": {
+      "overlaysWebView": false,
+      "backgroundColor": "#00a86b",
+      "style": "DARK"
+    }
+  },
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
   }
 }
