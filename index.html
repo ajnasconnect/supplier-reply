@@ -295,19 +295,30 @@ const badFast={};       // set when the fast model is not available on this key
 const model=()=>S(cfg.model[cfg.provider])||defModel(cfg.provider);
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 class AIErr extends Error{constructor(msg,code){super(msg);this.code=code}}
-async function call(url,opt){
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),opt&&opt.method==='POST'?60000:20000);
+async function call(url,opt,stream){
+  // stream: {pick(obj)->text piece, on(fullText)} reads a server-sent-events answer as it is written
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),opt&&opt.method==='POST'?90000:20000);
+  const lost=e=>ac.signal.aborted?new AIErr('No answer from the AI service (timed out).','timeout'):new AIErr('The AI service could not be reached: '+(e&&e.message||e),'net');
   let r,j=null;
-  try{r=await fetch(url,{...opt,signal:ac.signal});try{j=await r.json()}catch(e){}}
-  catch(e){throw ac.signal.aborted?new AIErr('No answer from the AI service (timed out).','timeout'):new AIErr('The AI service could not be reached: '+(e&&e.message||e),'net')}
-  finally{clearTimeout(tm)}
-  if(!r.ok){const m=(j&&(j.error&&(j.error.message||j.error.type)||j.message))||('HTTP '+r.status);
+  try{r=await fetch(url,{...opt,signal:ac.signal});if(!r.ok||!stream){try{j=await r.json()}catch(e){}}}
+  catch(e){clearTimeout(tm);throw lost(e)}
+  if(!r.ok){clearTimeout(tm);const m=(j&&(j.error&&(j.error.message||j.error.type)||j.message))||('HTTP '+r.status);
     const code=r.status===401||r.status===403||/api.?key|x-api-key|invalid.*key|permission/i.test(m)?'key':r.status===429?'rate':r.status===404||/model/i.test(m)&&r.status===400?'model':r.status===402||/credit|billing|balance|quota/i.test(m)?'money':'other';
     throw new AIErr(m,code)}
-  return j;
+  if(!stream){clearTimeout(tm);return j}
+  let full='',buf='',last=null;
+  try{const rd=r.body.getReader(),dec=new TextDecoder();
+    for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!ln.startsWith('data:'))continue;
+        const d=ln.slice(5).trim();if(!d||d==='[DONE]')continue;let o;try{o=JSON.parse(d)}catch(e){continue}
+        last=o;if(o.error)throw new AIErr(o.error.message||'AI error','other');
+        const piece=stream.pick(o);if(piece){full+=piece;try{stream.on&&stream.on(full)}catch(e){}}}}
+  }catch(e){if(e instanceof AIErr)throw e;throw lost(e)}finally{clearTimeout(tm)}
+  return {text:full,last};
 }
 const gemLevel={},oaEffort={};
-async function ask(prompt,{img=null,json=false}={}){
+async function ask(prompt,{img=null,json=false,onText=null}={}){
+  const st=onText&&window.ReadableStream&&window.TextDecoder;
   const k=key();if(!k)throw new AIErr('No API key','nokey');
   const p=cfg.provider,m=model();
   const data=img?await b64(img):null,mime=img&&img.type?img.type.split(';')[0]:'image/jpeg';
@@ -318,13 +329,15 @@ async function ask(prompt,{img=null,json=false}={}){
     let j=null,last=null;
     for(const lv of levels.slice(Math.max(0,(m in gemLevel?levels.indexOf(gemLevel[m]):0)))){
       const gc=json?{responseMimeType:'application/json'}:{};if(lv)gc.thinkingConfig={thinkingLevel:lv};
-      try{j=await call(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:gc})});gemLevel[m]=lv;break}
+      const gp=o=>{const c=o.candidates&&o.candidates[0];return c&&c.content?(c.content.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join(''):''};
+      try{j=await call(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:${st?'streamGenerateContent?alt=sse':'generateContent'}`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:gc})},st?{pick:gp,on:onText}:null);gemLevel[m]=lv;break}
       catch(e){last=e;if(!/think/i.test(e.message||''))break}
     }
     if(!j){
-      if(last&&last.code==='model'&&!S(cfg.model.gemini)&&m===PROV.gemini.fast){badFast.gemini=1;return ask(prompt,{img,json})}
+      if(last&&last.code==='model'&&!S(cfg.model.gemini)&&m===PROV.gemini.fast){badFast.gemini=1;return ask(prompt,{img,json,onText})}
       throw last;
     }
+    if(st){if(!j.text){const l=j.last,c=l&&l.candidates&&l.candidates[0];throw new AIErr((l&&l.promptFeedback&&l.promptFeedback.blockReason)||(c&&c.finishReason)||'Empty answer','other')}return j.text}
     const c=j&&j.candidates&&j.candidates[0];
     const t=c&&c.content&&(c.content.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
     if(!t)throw new AIErr((j&&j.promptFeedback&&j.promptFeedback.blockReason)||(c&&c.finishReason)||'Empty answer','other');
@@ -332,20 +345,20 @@ async function ask(prompt,{img=null,json=false}={}){
   }
   if(p==='claude'){
     const content=[];if(data)content.push({type:'image',source:{type:'base64',media_type:mime,data}});content.push({type:'text',text:prompt});
-    const j=await call('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:m,max_tokens:2000,messages:[{role:'user',content}]})});
-    const t=(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('');
+    const j=await call('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:m,max_tokens:2000,stream:!!st,messages:[{role:'user',content}]})},st?{pick:o=>o.type==='content_block_delta'&&o.delta&&o.delta.type==='text_delta'?o.delta.text:'',on:onText}:null);
+    const t=st?j.text:(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('');
     if(!t)throw new AIErr('Empty answer','other');return t;
   }
   const content=[{type:'text',text:prompt}];if(data)content.push({type:'image_url',image_url:{url:`data:${mime};base64,${data}`}});
-  const body={model:m,messages:[{role:'user',content}]};if(json)body.response_format={type:'json_object'};
+  const body={model:m,messages:[{role:'user',content}]};if(json)body.response_format={type:'json_object'};if(st)body.stream=true;
   if(/^(gpt-5|o\d)/.test(m)&&oaEffort[m]!==false)body.reasoning_effort=fast()?'minimal':'low';
-  const go=()=>call('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify(body)});
+  const go=()=>call('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify(body)},st?{pick:o=>o.choices&&o.choices[0]&&o.choices[0].delta&&o.choices[0].delta.content||'',on:onText}:null);
   let j;
   try{j=await go()}catch(e){
     if(body.reasoning_effort&&/reasoning/i.test(e.message||'')){oaEffort[m]=false;delete body.reasoning_effort;j=await go()}
-    else if(e.code==='model'&&!S(cfg.model.openai)&&m===PROV.openai.fast){badFast.openai=1;return ask(prompt,{img,json})}
+    else if(e.code==='model'&&!S(cfg.model.openai)&&m===PROV.openai.fast){badFast.openai=1;return ask(prompt,{img,json,onText})}
     else throw e}
-  const t=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
+  const t=st?j.text:j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
   if(!t)throw new AIErr('Empty answer','other');return t;
 }
 async function listModels(p,k){
@@ -530,7 +543,7 @@ function renderChat(id){
   let h=c.msgs.map((m,i)=>{const d=m.at?fD(m.at):'';const sep=d&&d!==lastD?`<div class="day">${esc(d)}</div>`:'';if(d)lastD=d;return sep+item(m,i,c)}).join('');
   if(!c.msgs.length&&id===ME)h=`<div class="empty" style="margin-top:12px;text-align:start"><p style="font-weight:600;margin:0 0 6px">Talk to me like a colleague</p><p lang="ml" style="margin:0 0 8px">നിങ്ങളെ കുറിച്ച്, നിങ്ങളുടെ ജോലി, supplier-മാരോട് എങ്ങനെ സംസാരിക്കാനാണ് ഇഷ്ടം, എങ്ങനെ bargain ചെയ്യുന്നു എന്നൊക്കെ പറയൂ. ഞാൻ അത് ഓർത്തുവെച്ച് എല്ലാ supplier reply-യിലും ഉപയോഗിക്കും.</p><p class="note" style="margin:0">You can also ask about your suppliers, e.g. "Allie-de last price entha?" or "aarkokke reply kodukkanund?"</p></div>`;
   else if(!c.msgs.length)h=`<p class="note" style="text-align:center;margin-top:24px">Paste ${esc(c.name)}'s message below, or type / speak what you want to tell them (Manglish or Malayalam is fine).</p>`;
-  if(busy===id)h+='<div class="busy"><span class="dot"></span>Thinking…</div>';
+  if(busy===id)h+='<div class="a" id="liveb"><div class="busy"><span class="dot"></span>Thinking…</div></div>';
   $('#log').innerHTML=h;$('#send').disabled=busy===id;
 }
 
@@ -634,6 +647,25 @@ function otherPrices(c){
   const r=[];Object.values(contacts).forEach(o=>{if(o===c)return;o.prices.forEach(p=>{if(names.has(p.item.toLowerCase()))r.push(`${o.name}: ${p.item} ${p.cur} ${p.price}${p.unit?'/'+p.unit:''}${p.terms?' '+p.terms:''} (${fD(p.at)})`)})});
   return r.slice(-10).join('; ');
 }
+function partialField(buf,key){
+  const m=new RegExp('"'+key+'"\\s*:\\s*"').exec(buf);if(!m)return '';let i=m.index+m[0].length,out='';
+  while(i<buf.length){const ch=buf[i];
+    if(ch==='\\'){const n=buf[i+1];if(n===undefined)break;if(n==='n')out+='\n';else if(n==='t')out+=' ';else if(n==='u'){const h=buf.slice(i+2,i+6);if(h.length<4)break;out+=String.fromCharCode(parseInt(h,16));i+=6;continue}else out+=n;i+=2;continue}
+    if(ch==='"')break;out+=ch;i++}
+  return out;
+}
+/* typewriter: shows the answer word by word while it streams in */
+function typer(id){
+  let target={say:'',en:''},shown={say:0,en:0},raf=0;
+  const paint=()=>{raf=0;const el=document.getElementById('liveb');if(!el||route()!==id)return;
+    let more=false;for(const k of ['say','en']){const T=target[k].length;if(shown[k]<T){shown[k]=Math.min(T,shown[k]+Math.max(2,Math.ceil((T-shown[k])/10)));if(shown[k]<T)more=true}}
+    if(!shown.say&&!shown.en)return;
+    const nearEnd=innerHeight+scrollY>=document.body.scrollHeight-160;
+    el.innerHTML=(shown.say?`<p>${esc(target.say.slice(0,shown.say))}</p>`:'')+(shown.en?`<div class="q">${esc(target.en.slice(0,shown.en))}</div>`:'')+(more?'<span class="dot" style="display:inline-block"></span>':'');
+    if(nearEnd)window.scrollTo(0,document.body.scrollHeight);
+    if(more)raf=requestAnimationFrame(paint)};
+  return full=>{target={say:partialField(full,'say')||partialField(full,'reply'),en:partialField(full,'message')};if(!raf)raf=requestAnimationFrame(paint)};
+}
 function parse(t){t=String(t||'').replace(/```(?:json)?/g,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new AIErr('format','format');try{return JSON.parse(t.slice(a,b+1))}catch(e){throw new AIErr('format','format')}}
 async function shrink(f){
   try{const bm=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(b=>r(b||f),'image/jpeg',.85))}catch(e){return f}
@@ -655,12 +687,12 @@ async function send(id){
   ta.value='';grow();setShot(null);busy=id;save();renderChat(id);scrollEnd();
   try{
     if(id===ME){
-      const j=parse(await ask(asstPrompt(h,txt,!!img),{img,json:true}));
+      const j=parse(await ask(asstPrompt(h,txt,!!img),{img,json:true,onText:typer(id)}));
       const add=(Array.isArray(j.learned)?j.learned:[]).map(S).filter(Boolean),rm=(Array.isArray(j.forget)?j.forget:[]).map(S).filter(Boolean);
       if(add.length||rm.length)learn(add,rm);
       c.msgs.push({r:'a',say:S(j.reply),en:S(j.message),notes:add.length?'Saved to memory:\n'+add.map(x=>'- '+x).join('\n'):'',at:Date.now()});trim(c);c.updated=Date.now();save();return;
     }
-    const j=parse(await ask(buildPrompt(c,h,txt,!!img),{img,json:true}));
+    const j=parse(await ask(buildPrompt(c,h,txt,!!img),{img,json:true,onText:typer(id)}));
     if(img&&S(j.supplier_text))um.sup=S(j.supplier_text);
     const saved=apply(c,j);
     c.msgs.push({r:'a',say:S(j.say),en:S(j.message),ml:S(j.meaning),short:S(j.short),notes:S(j.notes),saved,tone:toneOf(c),at:Date.now()});trim(c);c.updated=Date.now();save();
@@ -781,7 +813,7 @@ async function summary(id){
   if(!key()){settings();return}
   const c=contacts[id];if(!c.msgs.length){toast('No messages yet');return}
   sheet('<h2>Follow-up</h2><div class="busy" style="padding:14px 0"><span class="dot"></span>Working…</div>');
-  try{const t=await ask(`You help a purchase manager in Oman whose English is weak. Here is their chat about the Chinese supplier ${c.name}${c.company?' ('+c.company+')':''}: pasted supplier messages, their instructions, and the English messages drafted (marked when sent). Notes: ${c.notes||'none'}. Today is ${fD(Date.now())}.\n\n${hist(c,60)}\n\nWrite a short follow-up summary. Use these four English headings, each followed by short lines starting with "- ": Agreed so far / Waiting from supplier / To do (me) / Next step. Write the lines in the style the user writes in this chat (Manglish, or Malayalam script if they write in it); keep trade words and numbers exact. Say when something is not known. Plain text only, no markdown symbols like ** or #.`);
+  try{const t=await ask(`You help a purchase manager in Oman whose English is weak. Here is their chat about the Chinese supplier ${c.name}${c.company?' ('+c.company+')':''}: pasted supplier messages, their instructions, and the English messages drafted (marked when sent). Notes: ${c.notes||'none'}. Today is ${fD(Date.now())}.\n\n${hist(c,60)}\n\nWrite a short follow-up summary. Use these four English headings, each followed by short lines starting with "- ": Agreed so far / Waiting from supplier / To do (me) / Next step. Write the lines in the style the user writes in this chat (Manglish, or Malayalam script if they write in it); keep trade words and numbers exact. Say when something is not known. Plain text only, no markdown symbols like ** or #.`,{onText:x=>{if(!$('#ov').classList.contains('on'))return;const el=$('#sumlive');if(el)el.textContent=x;else sheet('<h2>Follow-up</h2><div class="sum" id="sumlive"></div>')}});
     if($('#ov').classList.contains('on'))sheet(`<h2>Follow-up</h2><div class="sum">${esc(t)}</div><div class="row" style="margin-top:14px"><button class="btn" type="button" data-savenote="${esc(id)}">Save to supplier notes</button><button class="btn sec" type="button" data-close style="flex:1">OK</button></div>`),summary.last=t;
   }catch(e){closeSheet();toast(errText(e),6000)}
 }
