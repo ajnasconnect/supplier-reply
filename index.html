@@ -304,6 +304,7 @@ const badFast={};       // set when the fast model is not available on this key 
 const model=()=>S(cfg.model[cfg.provider])||defModel(cfg.provider);
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 class AIErr extends Error{constructor(msg,code){super(msg);this.code=code}}
+const busyErr=(st,m)=>[500,502,503,504,529].includes(+st)||/overload|high demand|unavailable|try again later|capacity/i.test(String(m||''));
 async function call(url,opt,stream){
   // stream: {pick(obj)->text piece, on(fullText)} reads a server-sent-events answer as it is written
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),opt&&opt.method==='POST'?90000:20000);
@@ -312,7 +313,7 @@ async function call(url,opt,stream){
   try{r=await fetch(url,{...opt,signal:ac.signal});if(!r.ok||!stream){try{j=await r.json()}catch(e){}}}
   catch(e){clearTimeout(tm);throw lost(e)}
   if(!r.ok){clearTimeout(tm);const m=(j&&(j.error&&(j.error.message||j.error.type)||j.message))||('HTTP '+r.status);
-    const code=r.status===401||r.status===403||/api.?key|x-api-key|invalid.*key|permission/i.test(m)?'key':r.status===429?'rate':r.status===404||/model/i.test(m)&&r.status===400?'model':r.status===402||/credit|billing|balance|quota/i.test(m)?'money':'other';
+    const code=busyErr(r.status,m)?'busy':r.status===401||r.status===403||/api.?key|x-api-key|invalid.*key|permission/i.test(m)?'key':r.status===429?'rate':r.status===404||/model/i.test(m)&&r.status===400?'model':r.status===402||/credit|billing|balance|quota/i.test(m)?'money':'other';
     throw new AIErr(m,code)}
   if(!stream){clearTimeout(tm);if(j==null)throw new AIErr('The AI sent an answer that could not be read','other');return j}
   let full='',buf='',last=null;
@@ -320,7 +321,7 @@ async function call(url,opt,stream){
     for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
       while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!ln.startsWith('data:'))continue;
         const d=ln.slice(5).trim();if(!d||d==='[DONE]')continue;let o;try{o=JSON.parse(d)}catch(e){continue}
-        last=o;if(o.error)throw new AIErr(o.error.message||'AI error','other');
+        last=o;if(o.error){const em=o.error.message||'AI error';throw new AIErr(em,busyErr(o.error.code,em)?'busy':'other')}
         const piece=stream.pick(o);if(piece){full+=piece;try{stream.on&&stream.on(full)}catch(e){}}}}
   }catch(e){if(e instanceof AIErr)throw e;throw lost(e)}finally{clearTimeout(tm)}
   return {text:full,last};
@@ -328,13 +329,25 @@ async function call(url,opt,stream){
 const gemLevel={},oaEffort={};
 function remember(){cfg.learn={badFast,gemLevel,oaEffort};saveCfg()}
 function recall(){const l=cfg.learn||{};Object.assign(badFast,l.badFast||{});Object.assign(gemLevel,l.gemLevel||{});Object.assign(oaEffort,l.oaEffort||{})}
-async function ask(prompt,{img=null,json=false,onText=null}={}){
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function ask(prompt,opts={}){
+  // when the AI service is busy: wait and try again, then try the other Gemini model, so the user rarely sees an error
+  const m0=model(),alts=cfg.provider==='gemini'?[PROV.gemini.fast,PROV.gemini.def,'gemini-2.5-flash'].filter(x=>x!==m0):[];
+  const tries=[m0,m0,...alts].slice(0,4);let last=null;
+  for(let i=0;i<tries.length;i++){
+    try{return await askModel(prompt,opts,tries[i])}
+    catch(e){if(e.code!=='busy'&&!(i>1&&e.code==='model'))throw e;last=e;if(opts.onText)opts.onText('');await sleep(i===0?1500:700)}
+  }
+  throw last;
+}
+async function askModel(prompt,{img=null,json=false,onText=null}={},mOverride){
   const st=onText&&window.ReadableStream&&window.TextDecoder;
   const k=key();if(!k)throw new AIErr('No API key','nokey');
-  const p=cfg.provider,m=model();
-  const data=img?await b64(img):null,mime=img&&img.type?img.type.split(';')[0]:'image/jpeg';
+  const p=cfg.provider,m=mOverride||model();
+  const imgs=(Array.isArray(img)?img:img?[img]:[]).filter(Boolean);
+  const media=await Promise.all(imgs.map(async b=>({data:await b64(b),mime:b.type?b.type.split(';')[0]:'image/jpeg'})));
   if(p==='gemini'){
-    const parts=[];if(data)parts.push({inline_data:{mime_type:mime,data}});parts.push({text:prompt});
+    const parts=media.map(x=>({inline_data:{mime_type:x.mime,data:x.data}}));parts.push({text:prompt});
     // thinking makes answers slow: ask for the least thinking the model allows, step up if it refuses
     const levels=fast()?['minimal','low',null]:['low',null];
     let j=null,last=null;
@@ -345,7 +358,7 @@ async function ask(prompt,{img=null,json=false,onText=null}={}){
       catch(e){last=e;if(!/think/i.test(e.message||''))break}
     }
     if(!j){
-      if(last&&last.code==='model'&&!S(cfg.model.gemini)&&m===PROV.gemini.fast){badFast.gemini=1;remember();return ask(prompt,{img,json,onText})}
+      if(last&&last.code==='model'&&!S(cfg.model.gemini)&&m===PROV.gemini.fast){badFast.gemini=1;remember();return askModel(prompt,{img,json,onText})}
       throw last;
     }
     if(st){if(!j.text){const l=j.last,c=l&&l.candidates&&l.candidates[0];throw new AIErr((l&&l.promptFeedback&&l.promptFeedback.blockReason)||(c&&c.finishReason)||'Empty answer','other')}return j.text}
@@ -355,19 +368,19 @@ async function ask(prompt,{img=null,json=false,onText=null}={}){
     return t;
   }
   if(p==='claude'){
-    const content=[];if(data)content.push({type:'image',source:{type:'base64',media_type:mime,data}});content.push({type:'text',text:prompt});
+    const content=media.map(x=>({type:'image',source:{type:'base64',media_type:x.mime,data:x.data}}));content.push({type:'text',text:prompt});
     const j=await call('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:m,max_tokens:2000,stream:!!st,messages:[{role:'user',content}]})},st?{pick:o=>o.type==='content_block_delta'&&o.delta&&o.delta.type==='text_delta'?o.delta.text:'',on:onText}:null);
     const t=st?j.text:(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('');
     if(!t)throw new AIErr('Empty answer','other');return t;
   }
-  const content=[{type:'text',text:prompt}];if(data)content.push({type:'image_url',image_url:{url:`data:${mime};base64,${data}`}});
+  const content=[{type:'text',text:prompt},...media.map(x=>({type:'image_url',image_url:{url:`data:${x.mime};base64,${x.data}`}}))];
   const body={model:m,messages:[{role:'user',content}]};if(json)body.response_format={type:'json_object'};if(st)body.stream=true;
   if(/^(gpt-5|o\d)/.test(m)&&oaEffort[m]!==false)body.reasoning_effort=fast()?'minimal':'low';
   const go=()=>call('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify(body)},st?{pick:o=>o.choices&&o.choices[0]&&o.choices[0].delta&&o.choices[0].delta.content||'',on:onText}:null);
   let j;
   try{j=await go()}catch(e){
     if(body.reasoning_effort&&/reasoning/i.test(e.message||'')){oaEffort[m]=false;remember();delete body.reasoning_effort;j=await go()}
-    else if(e.code==='model'&&!S(cfg.model.openai)&&m===PROV.openai.fast){badFast.openai=1;remember();return ask(prompt,{img,json,onText})}
+    else if(e.code==='model'&&!S(cfg.model.openai)&&m===PROV.openai.fast){badFast.openai=1;remember();return askModel(prompt,{img,json,onText})}
     else throw e}
   const t=st?j.text:j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
   if(!t)throw new AIErr('Empty answer','other');return t;
@@ -384,6 +397,7 @@ function errText(e){
   const c=e&&e.code;
   if(c==='nokey')return 'Add your AI key first: tap ⚙ Settings. (Settings-il key add cheyyuka.)';
   if(c==='key')return 'API key is wrong or not active. Check it in ⚙ Settings. (Key sheriyalla.)';
+  if(c==='busy')return 'AI ഇപ്പോൾ വളരെ തിരക്കിലാണ്. ഒരു മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും അയക്കൂ. (Ningalude message box-il thanne und.)';
   if(c==='rate')return 'Too many requests or free limit reached. Wait 1 minute and try again. (Kurachu kazhinju nokku.)';
   if(c==='money')return 'No credit on this AI account. Add billing, or use a Gemini key. (Account-il credit illa.)';
   if(c==='model')return 'This model is not available. Open ⚙ Settings, tap Test key and pick another model.';
@@ -626,7 +640,7 @@ ${h}
 
 NEW INPUT FROM THE USER:
 ${text||'(no text)'}
-${hasImg?"A screenshot of the WeChat chat is attached. The supplier's messages are the bubbles on the LEFT; the user's own are the green bubbles on the RIGHT. Focus on the newest supplier messages.\n":''}
+${hasImg?"A screenshot of the WeChat chat is attached (a long screenshot comes as several image pieces, top to bottom, with a little overlap: treat them as one and do not repeat messages). Read every message in it carefully, including small text and quoted/replied messages; do not say the chat is unclear unless the image is truly unreadable. The supplier's messages are the bubbles on the LEFT; the user's own are the green bubbles on the RIGHT. Focus on the newest supplier messages.\n":''}
 TONE for the English message: ${TONES[toneOf(c)][0]}: ${TONES[toneOf(c)][1]}
 
 Work out what the user gave: a pasted supplier message, an instruction about what to tell the supplier, a request to change the last draft, a question, or a mix. Pasted supplier text is usually English or Chinese written to the buyer.
@@ -696,8 +710,17 @@ function typer(id){
   return full=>{target={say:partialField(full,'say')||partialField(full,'reply'),en:partialField(full,'message')};if(!raf)raf=requestAnimationFrame(paint)};
 }
 function parse(t){t=String(t||'').replace(/```(?:json)?/g,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new AIErr('format','format');try{return JSON.parse(t.slice(a,b+1))}catch(e){throw new AIErr('format','format')}}
+async function slices(b){
+  // long scrolling screenshots: cut into readable pieces (top to bottom) instead of shrinking the text away
+  try{if(!b||!/^image\//.test(b.type||'image/'))return [b];const bm=await createImageBitmap(b);
+    const W=Math.min(1080,bm.width),k=W/bm.width,H=Math.round(bm.height*k);if(H<=2000)return [b];
+    let seg=1600;if(Math.ceil(H/seg)>8)seg=Math.ceil(H/8);const out=[];
+    for(let y=0;y<H;y+=seg-80){const h=Math.min(seg,H-y);const cv=document.createElement('canvas');cv.width=W;cv.height=h;
+      cv.getContext('2d').drawImage(bm,0,y/k,bm.width,h/k,0,0,W,h);out.push(await new Promise(r=>cv.toBlob(x=>r(x),'image/jpeg',.85)));if(y+h>=H)break}
+    return out.filter(Boolean).slice(0,9)}catch(e){return [b]}
+}
 async function shrink(f){
-  try{const bm=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(b=>r(b||f),'image/jpeg',.85))}catch(e){return f}
+  try{const bm=await createImageBitmap(f);const k=Math.min(1,bm.height>bm.width*2.2?1080/bm.width:1600/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(b=>r(b||f),'image/jpeg',.85))}catch(e){return f}
 }
 function grow(){const t=$('#in');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,160)+'px'}
 function setShot(b){shot=b;if(!b){$('#file').value='';$('#prev').classList.add('hide');$('#prev').innerHTML='';return}
@@ -710,7 +733,7 @@ async function send(id){
   if(busy)return;
   if(recording()){stopMic();return}
   stopMic();
-  const c=C(id),img=shot,h=hist(c,HIST),txt=ta.value.trim();
+  const c=C(id),orig=shot,img=shot?await slices(shot):null,h=hist(c,HIST),txt=ta.value.trim();
   const um={r:'u',t:txt,at:Date.now()};if(img)um.img=true;
   c.msgs.push(um);trim(c);c.updated=Date.now();
   ta.value='';grow();setShot(null);busy=id;save();renderChat(id);scrollEnd();
@@ -727,7 +750,7 @@ async function send(id){
     c.msgs.push({r:'a',say:S(j.say),en:S(j.message),ml:S(j.meaning),short:S(j.short),notes:S(j.notes),saved,ask:!!j.ask,opts:(Array.isArray(j.options)?j.options:[]).map(x=>({when:S(x&&x.when),en:S(x&&x.message)})).filter(x=>x.en).slice(0,4),closing:S(j.closing),tone:toneOf(c),at:Date.now()});trim(c);c.updated=Date.now();save();
   }catch(e){
     const k=c.msgs.indexOf(um);if(k>=0)c.msgs.splice(k,1);save();
-    if(route()===id&&!$('#in').value){$('#in').value=txt;grow();if(img&&!shot)setShot(img)}
+    if(route()===id&&!$('#in').value){$('#in').value=txt;grow();if(orig&&!shot)setShot(orig)}
     toast(errText(e),6000);
   }finally{busy=null;if(route()===id){render();scrollEnd()}}
 }
