@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#00a86b">
 <title>Supplier Reply</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -180,6 +180,9 @@ header{padding-top:calc(8px + env(safe-area-inset-top))}
 .native .fab{bottom:calc(94px + max(env(safe-area-inset-bottom),16px))}
 .native .sheet{padding-bottom:calc(24px + max(env(safe-area-inset-bottom),16px))}
 .native main{padding-bottom:140px}
+.kbopen .composer{position:fixed!important;left:0;right:0;bottom:var(--kb,0px);z-index:7;padding-bottom:8px!important}
+.kbopen #log{padding-bottom:calc(var(--ch,160px) + 12px)}
+.kbopen .tabbar,.kbopen .fab{display:none}
 </style>
 </head>
 <body>
@@ -769,6 +772,19 @@ function scheduleReminders(){clearTimeout(remT);remT=setTimeout(async()=>{
     if(list.length)await LN.schedule({notifications:list});
   }catch(e){}
 },1500)}
+/* keep the typing box above the phone keyboard (the Android app does not shrink the page for it) */
+function initKeyboard(){
+  const root=document.documentElement;let last=-1;
+  const set=h=>{h=Math.max(0,Math.round(h));if(Math.abs(h-last)<4)return;last=h;
+    root.style.setProperty('--kb',h+'px');root.classList.toggle('kbopen',h>80);
+    const c=$('.composer');if(c)root.style.setProperty('--ch',c.offsetHeight+'px');
+    if(h>80&&route())requestAnimationFrame(()=>{window.scrollTo(0,document.body.scrollHeight)})};
+  try{if('virtualKeyboard' in navigator){navigator.virtualKeyboard.overlaysContent=true;
+    navigator.virtualKeyboard.addEventListener('geometrychange',e=>set(e.target.boundingRect.height))}}catch(e){}
+  const vv=window.visualViewport;
+  if(vv){const f=()=>{if('virtualKeyboard' in navigator&&navigator.virtualKeyboard.overlaysContent&&last>0)return;set(innerHeight-vv.height-vv.offsetTop)};vv.addEventListener('resize',f);vv.addEventListener('scroll',f)}
+  addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!/^(TEXTAREA|INPUT)$/.test(a.tagName))set(0)},250));
+}
 async function initNative(){const P=NAT();if(!P)return;
   // only pad for the status bar when the app really draws underneath it
   const under=()=>screen.height-innerHeight<20;document.documentElement.classList.toggle('native',under());
@@ -1047,7 +1063,7 @@ addEventListener('hashchange',()=>{if(!history.state)history.replaceState({d:dep
 if(!history.state)history.replaceState({d:0},'',location.href);
 addEventListener('storage',e=>{if(e.key===LS&&!busy){load();render()}});
 $('#attach').innerHTML=ICON.img;$('#pastebtn').innerHTML=ICON.paste;$('#micbtn').innerHTML=ICON.mic;$('#send').innerHTML=ICON.send;
-initNative();load();recall();if(!cfg.firstUse){cfg.firstUse=Date.now();saveCfg()}render();if(route())scrollEnd();takeShare();
+initKeyboard();initNative();load();recall();if(!cfg.firstUse){cfg.firstUse=Date.now();saveCfg()}render();if(route())scrollEnd();takeShare();
 if(!key()&&!route())setTimeout(settings,300);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
