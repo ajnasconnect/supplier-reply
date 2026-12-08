@@ -171,6 +171,8 @@ table.pt{width:100%;border-collapse:collapse;font-size:14px}
 .box{background:var(--bg)!important;border:1.5px solid var(--line)!important;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .hav{flex:none;width:40px;height:40px;border-radius:50%;background:var(--pk);color:var(--pkd);display:grid;place-items:center;font-weight:800}
 .hav svg{width:22px;height:22px}
+.a .li{display:block;padding-left:1.4em;text-indent:-1.4em;margin:4px 0}
+.a p{line-height:1.65}
 </style>
 </head>
 <body>
@@ -249,7 +251,7 @@ function toast(t,ms){const e=$('#toast');e.textContent=t;e.style.display='block'
 /* ---------- storage (on this phone only) ---------- */
 function cleanMsg(m){m=m||{};const r=['u','a','them','me'].includes(m.r)?m.r:'them';const o={r};
   ['t','ml','say','en','short','notes','sup','tone','saved'].forEach(k=>{if(m[k])o[k]=String(m[k])});
-  if(m.img)o.img=true;if(m.sent)o.sent=true;if(+m.at)o.at=+m.at;if(+m.sentAt)o.sentAt=+m.sentAt;return o}
+  if(m.img)o.img=true;if(m.sent)o.sent=true;if(m.ask)o.ask=true;if(+m.at)o.at=+m.at;if(+m.sentAt)o.sentAt=+m.sentAt;return o}
 const STAGES={inquiry:'Inquiry',sample:'Sample',po:'PO',production:'Production',shipped:'Shipped'};
 function cleanP(x){x=x||{};return{item:S(x.item),price:S(x.price),cur:S(x.cur||x.currency),unit:S(x.unit),moq:S(x.moq),terms:S(x.terms),at:+x.at||Date.now()}}
 function cleanT(x){x=x||{};return{id:S(x.id)||('t'+Math.random().toString(36).slice(2,8)),what:S(x.what),due:+x.due||Date.now(),done:!!x.done,at:+x.at||Date.now()}}
@@ -305,7 +307,7 @@ async function call(url,opt,stream){
   if(!r.ok){clearTimeout(tm);const m=(j&&(j.error&&(j.error.message||j.error.type)||j.message))||('HTTP '+r.status);
     const code=r.status===401||r.status===403||/api.?key|x-api-key|invalid.*key|permission/i.test(m)?'key':r.status===429?'rate':r.status===404||/model/i.test(m)&&r.status===400?'model':r.status===402||/credit|billing|balance|quota/i.test(m)?'money':'other';
     throw new AIErr(m,code)}
-  if(!stream){clearTimeout(tm);return j}
+  if(!stream){clearTimeout(tm);if(j==null)throw new AIErr('The AI sent an answer that could not be read','other');return j}
   let full='',buf='',last=null;
   try{const rd=r.body.getReader(),dec=new TextDecoder();
     for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
@@ -530,16 +532,21 @@ async function takeShare(){
     if(sid==='new'){contactForm(null);takeShare.pending=put;return}
     location.hash=sid===ME?'assistant':'chat-'+sid;setTimeout(put,50)};
 }
+function md(t){
+  // tiny formatter for the AI's explanation: **bold**, *italics*, numbered and dash lines
+  return esc(t).replace(/\*\*([^*\n]+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g,'$1<i>$2</i>')
+    .split('\n').map(l=>/^\s*(\d+[.)]|[-•])\s/.test(l)?`<span class="li">${l.trim()}</span>`:l).join('\n').replace(/\n*(<span class="li">)/g,'$1').replace(/(<\/span>)\n/g,'$1');
+}
 function item(m,i,c){
   const tm=m.at?fT(m.at):'';const del=`<button class="lnk" data-del="${i}">Delete</button>`;
   if(m.r==='u')return `<div class="u">${m.img?'<span class="lbl">Image sent</span>':''}${esc(m.t.length>900?m.t.slice(0,900)+'… ('+(m.t.length-900)+' more characters)':m.t)}${m.sup?`<span class="sup"><b>In the screenshot:</b> ${esc(m.sup)}</span>`:''}<span class="meta" style="display:block;text-align:end">${tm} ${del}</span></div>`;
   if(m.r==='them')return `<div class="u"><span class="lbl">${esc(c.name)} said</span>${esc(m.t)}${m.ml?`<span class="sup">${esc(m.ml)}</span>`:''}<span class="meta" style="display:block;text-align:end">${tm} ${del}</span></div>`;
   if(m.r==='me')return `<div class="a"><div class="q sent">${esc(m.t)}</div><div class="meta">Sent ${tm} · ${del}</div></div>`;
-  return `<div class="a">${m.say?`<p>${esc(m.say)}</p>`:''}${m.en?`<div class="q${m.sent?' sent':''}">${esc(m.en)}</div><div class="qa"><button class="btn" data-cp="${i}">Copy</button><button class="btn sec${m.sent?' done':''}" data-sent="${i}">${m.sent?'Sent ✓':'Mark as sent'}</button><span class="meta">${TONES[m.tone]?TONES[m.tone][0]:''}</span></div>${m.ml?`<p class="mean">${esc(m.ml)}</p>`:''}${m.short?`<div class="short"><span><b>Shorter:</b> ${esc(m.short)}</span><button data-cps="${i}">Copy</button></div>`:''}`:''}${m.notes?`<p>${esc(m.notes)}</p>`:''}${m.saved?`<span class="saved">✓ Saved · ${esc(m.saved)}</span>`:''}<div class="meta">${tm}${m.sent&&m.sentAt?' · sent '+fT(m.sentAt):''} · ${del}</div></div>`;
+  return `<div class="a">${m.say?`<p>${md(m.say)}</p>`:''}${m.ask&&!m.en&&i===c.msgs.length-1?`<div class="qa"><button class="btn sec" data-quick="Ezhuthiko, reply ready aakku">✍ Reply ezhuthu</button></div>`:''}${m.en?`<div class="q${m.sent?' sent':''}">${esc(m.en)}</div><div class="qa"><button class="btn" data-cp="${i}">Copy</button><button class="btn sec${m.sent?' done':''}" data-sent="${i}">${m.sent?'Sent ✓':'Mark as sent'}</button><span class="meta">${TONES[m.tone]?TONES[m.tone][0]:''}</span></div>${m.ml?`<p class="mean">${esc(m.ml)}</p>`:''}${m.short?`<div class="short"><span><b>Shorter:</b> ${esc(m.short)}</span><button data-cps="${i}">Copy</button></div>`:''}`:''}${m.notes?`<p>${esc(m.notes)}</p>`:''}${m.saved?`<span class="saved">✓ Saved · ${esc(m.saved)}</span>`:''}<div class="meta">${tm}${m.sent&&m.sentAt?' · sent '+fT(m.sentAt):''} · ${del}</div></div>`;
 }
 function renderChat(id){
   const c=C(id);let lastD='';
-  $('#in').placeholder=id===ME?'Talk to me: type or tap the mic':'Paste supplier message, or type / speak what to say';
+  $('#in').placeholder=id===ME?'Talk to me: type or tap the mic':'Ask anything, paste a message, or add a screenshot';
   $('#acts').innerHTML=id===ME?'':ACTS.map(([k,l])=>`<button type="button" class="act" data-act="${k}">${l}</button>`).join('');
   $('#tones').innerHTML='<b>Tone</b>'+Object.entries(TONES).map(([k,v])=>`<button type="button" class="tone" data-tone="${k}" aria-pressed="${k===toneOf(c)}">${v[0]}</button>`).join('');
   let h=c.msgs.map((m,i)=>{const d=m.at?fD(m.at):'';const sep=d&&d!==lastD?`<div class="day">${esc(d)}</div>`:'';if(d)lastD=d;return sep+item(m,i,c)}).join('');
@@ -616,8 +623,17 @@ ${hasImg?"A screenshot of the WeChat chat is attached. The supplier's messages a
 TONE for the English message: ${TONES[toneOf(c)][0]}: ${TONES[toneOf(c)][1]}
 
 Work out what the user gave: a pasted supplier message, an instruction about what to tell the supplier, a request to change the last draft, a question, or a mix. Pasted supplier text is usually English or Chinese written to the buyer.
-- Supplier message: explain it simply and draft the best reply for the buyer (follow any instruction the user added).
-- Instruction: write that message to the supplier.
+- Supplier message, screenshot, or a question like "what are they saying": explain it like a helpful colleague (see HOW TO EXPLAIN). If the user already said what to reply, or the right reply is obvious and needs no facts from the user, also draft it. If the reply depends on something only the user knows (how many pieces actually arrived, the price they accept, a date), do NOT guess: leave "message" empty and end "say" with one clear question asking for that, and offer to write the reply.
+- Instruction, or the answer to your question: write that message to the supplier.
+- Anything else (a question about this supplier, the deal, a word, what to do next): answer it freely; "message" can be "".
+
+HOW TO EXPLAIN (in "say"):
+- Start with one short line, e.g. "ഈ ചാറ്റിൽ പറയുന്നത്:".
+- When there are several messages, go message by message as a numbered list. For each: **who said it** (the user, or the supplier by name) in bold, then the meaning in Malayalam inside quotes in italics (*"..."*), with the key numbers, models and carton numbers in **bold**, and a short note in brackets when something needs explaining (e.g. CTN 7 = 7-ാമത്തെ carton box).
+- Then a line starting with **ചുരുക്കത്തിൽ:** that sums up what the supplier means in 1 or 2 sentences.
+- Then, if a reply is needed, ask whether to write it and the one thing you need to know, with that question in **bold**.
+- For a single short message, keep it short: the meaning, then ചുരുക്കത്തിൽ only if useful.
+- Use **bold** and *italics* and numbered lines only; no headings, no tables.
 - Change request (shorter, softer, add a point...): rewrite the last draft.
 - Question, or a status like "sent": answer briefly; "message" can be "".
 - NEGOTIATE request: look at the latest offer, our price history and other suppliers' prices; in "say" suggest a realistic target price and how much to ask off, with one-line reasons; write a polite but firm negotiation message.
@@ -630,14 +646,15 @@ The English message:
 - Protect the buyer. Never agree to a price, quantity, payment term or delivery date the user did not ask for. When useful, ask for what is missing (price, MOQ, lead time, payment terms, shipping to Oman, samples, specs, photos before shipment).
 - Follow the user's meaning exactly; improve the wording. Keep numbers, model numbers, prices and units exactly. The input may come from voice typing with small mistakes: understand the meaning.
 
-Your own words to the user ("say", "meaning", "notes") must be in the style the user writes in: Manglish (Malayalam in English letters) if they write in English letters, Malayalam script if they write in Malayalam script; if unclear, use Manglish. Keep trade words (price, MOQ, sample, FOB, payment, carton) in English. Be short and practical, like a helpful colleague.
+Your own words to the user ("say", "meaning", "notes") must be in clear, natural Malayalam script (even when the user types in Manglish or English letters), written the way a helpful Malayali colleague talks. Keep trade words, product names, model numbers and units in English (price, MOQ, sample, FOB, payment, carton, CTN). Be practical; no filler.
 
 Answer with ONLY a JSON object, no other text:
-{"say": "1 to 3 sentences to the user: what the supplier said, or what you wrote and why",
+{"say": "your answer to the user in Malayalam, following HOW TO EXPLAIN (light markdown: **bold**, *italics*, numbered lines)",
 "message": "the English message to send, or \\"\\"",
-"meaning": "what the English message says, in the user's style, or \\"\\"",
+"meaning": "what the English message says, in Malayalam, or \\"\\"",
 "short": "a shorter version of the message, or \\"\\"",
-"notes": "optional next steps, things to check or open items, as short lines starting with \\"- \\", or \\"\\"",
+"notes": "optional next steps or open items in Malayalam, as short lines starting with \\"- \\", or \\"\\" (do not repeat what is in say)",
+"ask": true if "say" ends with a question you need answered before writing the reply, otherwise false,
 "supplier_text": "if a screenshot is attached: the newest supplier message(s) in it, in English (translate Chinese); otherwise \\"\\"",
 "prices": [list of NEW prices the supplier quoted (or the user confirmed as agreed) in the new input or screenshot: {"item": "short product name/model", "price": "number as text", "cur": "USD/RMB/OMR", "unit": "pc/set/carton...", "moq": "", "terms": "FOB/CIF/EXW, payment, lead time if given"}; empty list if none],
 "tasks": [things someone promised or we must chase, with a time: {"what": "short English, e.g. Supplier to send sample photos", "due_in_days": number of days from today (use 2 if no time given and it matters)}; empty list if none],
@@ -663,7 +680,7 @@ function typer(id){
     let more=false;for(const k of ['say','en']){const T=target[k].length;if(shown[k]<T){shown[k]=Math.min(T,shown[k]+Math.max(2,Math.ceil((T-shown[k])/10)));if(shown[k]<T)more=true}}
     if(!shown.say&&!shown.en)return;
     const nearEnd=innerHeight+scrollY>=document.body.scrollHeight-160;
-    el.innerHTML=(shown.say?`<p>${esc(target.say.slice(0,shown.say))}</p>`:'')+(shown.en?`<div class="q">${esc(target.en.slice(0,shown.en))}</div>`:'')+(more?'<span class="dot" style="display:inline-block"></span>':'');
+    el.innerHTML=(shown.say?`<p>${md(target.say.slice(0,shown.say))}</p>`:'')+(shown.en?`<div class="q">${esc(target.en.slice(0,shown.en))}</div>`:'')+(more?'<span class="dot" style="display:inline-block"></span>':'');
     if(nearEnd)window.scrollTo(0,document.body.scrollHeight);
     if(more)raf=requestAnimationFrame(paint)};
   return full=>{target={say:partialField(full,'say')||partialField(full,'reply'),en:partialField(full,'message')};if(!raf)raf=requestAnimationFrame(paint)};
@@ -697,7 +714,7 @@ async function send(id){
     const j=parse(await ask(buildPrompt(c,h,txt,!!img),{img,json:true,onText:typer(id)}));
     if(img&&S(j.supplier_text))um.sup=S(j.supplier_text);
     const saved=apply(c,j);
-    c.msgs.push({r:'a',say:S(j.say),en:S(j.message),ml:S(j.meaning),short:S(j.short),notes:S(j.notes),saved,tone:toneOf(c),at:Date.now()});trim(c);c.updated=Date.now();save();
+    c.msgs.push({r:'a',say:S(j.say),en:S(j.message),ml:S(j.meaning),short:S(j.short),notes:S(j.notes),saved,ask:!!j.ask,tone:toneOf(c),at:Date.now()});trim(c);c.updated=Date.now();save();
   }catch(e){
     const k=c.msgs.indexOf(um);if(k>=0)c.msgs.splice(k,1);save();
     if(route()===id&&!$('#in').value){$('#in').value=txt;grow();if(img&&!shot)setShot(img)}
@@ -950,6 +967,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='send'){send(id);return}
   if(t.id==='attach'){doAct.pi=null;$('#file').click();return}
   if(t.id==='pastebtn'){try{const x=await readClip();if(x){const f=$('#in');f.value=f.value.trim()?f.value+'\n'+x:x;grow();f.focus()}else toast('Nothing copied yet')}catch(err){toast('Long-press the box and tap Paste');$('#in').focus()}return}
+  if(t.dataset.quick){$('#in').value=t.dataset.quick;grow();send(id);return}
   if(t.dataset.act){doAct(id,t.dataset.act);return}
   if(t.dataset.tone){c.tone=t.dataset.tone;save();document.querySelectorAll('#tones .tone').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
   if(t.dataset.cp||t.dataset.cps){const m=c.msgs[+(t.dataset.cp||t.dataset.cps)];const ok=await copyText(t.dataset.cp?(m.en||m.t):m.short);toast(ok?'Copied. Now paste it in WeChat':'Copy failed: long-press the text to copy');return}
